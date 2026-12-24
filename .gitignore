@@ -1,0 +1,6 @@
+data/
+.env*
+*.json
+*.eml
+*.sqlite*
+__pycache__/
