@@ -5,3 +5,5 @@ numpy>=2,<3
 
 google-auth[requests]>=2.29,<3
 psycopg[binary]>=3.2,<4
+
+cryptography>=43

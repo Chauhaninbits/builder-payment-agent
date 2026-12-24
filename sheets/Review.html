@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8">
+<style>body{font:14px/1.55 system-ui;color:#143135}label,input,textarea,button,select{display:block;width:100%;box-sizing:border-box}input,textarea,button,select{font:inherit;padding:8px;border:1px solid #b4c9c6;border-radius:6px;margin:3px 0 12px}button{background:#136659;color:white}p{overflow-wrap:anywhere}</style>
+<p id="summary"></p><form><div id="fields"></div>
+<label>Decision<select name="action" required><option value="">Select a decision</option></select></label>
+<label>Reason<textarea name="note" required maxlength="1000"></textarea></label>
+<button>Submit decision</button><output role="status"></output></form>
+<script>
+const record=<?!= record ?>;
+const form=document.querySelector('form'),button=form.querySelector('button'),statusText=form.querySelector('output');
+document.getElementById('summary').textContent=record.summary;
+if(!record.doc)for(const key of ['builder','date','reference','amount','currency']){
+ const label=document.createElement('label'),input=document.createElement('input');
+ label.textContent=key[0].toUpperCase()+key.slice(1);
+ input.name=key;input.value=record[key]||'';label.appendChild(input);
+ document.getElementById('fields').appendChild(label)
+}
+for(const [value,text] of Object.entries(record.doc?{requested:'Mark clarification requested',resolved:'Resolve issue'}:{approved:'Approve or correct',rejected:'Exclude payment'})){
+ form.elements.namedItem('action').add(new Option(text,value))
+}
+form.onsubmit=ev=>{
+ ev.preventDefault();button.disabled=true;statusText.textContent='Submitting…';
+ const body={id:record.id,revision:record.revision,version:record.version,...Object.fromEntries(new FormData(form))};
+ google.script.run.withSuccessHandler(msg=>statusText.textContent=msg)
+ .withFailureHandler(err=>{statusText.textContent=err.message;button.disabled=false}).submitReview(body)
+};
+</script>

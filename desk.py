@@ -86,16 +86,19 @@ class Desk:
                 changed=True
             if changed:self.state=None
 
-    def ingest(self,name,data,key=None,call=None,retain_original=True):
+    def ingest(self,name,data,key=None,call=None,retain_original=True,progress=lambda stage:None,actor=None):
         name=Path(name).name
         if Path(name).suffix.lower() not in ('.pdf','.png','.jpeg','.jpg','.eml') or not 0<len(data)<=16*1024**2:raise ValueError('Use an EML, PDF, PNG or JPEG up to 16 MiB.')
+        progress('Checking for an existing upload')
         h=sha(data)
         with closing(self.db()) as db:
             old=db.execute('select report,verification from sources where id=?',(h,)).fetchone()
             if old and json.loads(old[0])['status']!='partial' and not any(t.get('status')=='retry' for t in json.loads(old[1])):return 'Already imported'
+        progress('Reading the document and extracting payments')
         report=process(name,data,key or CACHE_ONLY,self.root/'cache',**({'call':call} if call else {}))
         if not key and any('cached response' in p.get('error','') for p in report['pages']):
-            raise ValueError('This file needs Gemini. Restart option 4 with your key.')
+            raise ValueError('This file needs the document reader. Ask an administrator to connect Gemini.')
+        progress('Reviewing source evidence')
         verified=[]
         if key and not report.get('status')=='partial' and any(p['meta']['page'] for p in report['pages']):
             from verify import verify
@@ -110,6 +113,9 @@ class Desk:
                     verified=read(folder/'verification.json')
         with self.lock,closing(self.db()) as db,db:
             if not old and db.execute('select 1 from sources where id=?',(h,)).fetchone():return 'Already imported'
+            progress('Saving source evidence')
+            if actor:
+                db.execute('insert or ignore into deliveries values (?,?,?,?,?)',('upload',h,actor,h,now()))
             if retain_original:
                 (self.path/'originals').mkdir(exist_ok=True)
                 (self.path/'originals'/h).write_bytes(data)
@@ -286,7 +292,7 @@ class Desk:
             action=body.get('action')
             note=body.get('note','').strip()
             if not note or len(note)>1000:raise ValueError('Enter a short reason for the audit history.')
-            e=dict(action=action,note=note)
+            e=dict(action=action,note=note,actor=body.get('actor','Local'))
             if action in ('map','unmap'):
                 alias=body.get('alias','').strip()
                 builder=body.get('builder','').strip()
@@ -311,7 +317,7 @@ class Desk:
                     try:dt.date.fromisoformat(changes['date'])
                     except ValueError:raise ValueError('Use a valid date.')
                     if not all(changes.values()) or not re.fullmatch('[A-Z]{3}',changes['currency']):raise ValueError('Provide a builder, reference, date, currency and positive amount.')
-                    if any(y['id']!=x['id'] and y['status']=='verified' and all(norm(y[k])==norm(changes[k]) for k in changes) for y in s['rows']):raise ValueError('A matching receipt already exists.')
+                    if any(y['id']!=x['id'] and y['status']=='verified' and all(norm(y[k])==norm(changes[k]) for k in ('reference','amount','currency','date')) for y in s['rows']):raise ValueError('A matching receipt already exists.')
                 e.update(id=x['id'],version=x['version'],label=x.get('label',x.get('source')),changes=changes,
                          before={k:x.get(k) for k in ['status','reference','amount','currency','builder','date']})
             db.execute('insert into events(stamp,data) values (?,?)',(now(),json.dumps(e)))
@@ -400,3 +406,4 @@ def csv_export(rows):
         values={k:str(row.get(k,'')) for k in fields}
         writer.writerow({k:"'"+v if v.lstrip().startswith(('=','+','-','@')) else v for k,v in values.items()})
     return stream.getvalue().encode('utf-8-sig')
+

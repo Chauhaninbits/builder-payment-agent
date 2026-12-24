@@ -18,7 +18,7 @@ def request_rows(sheet,values,previous):
         size=sheet['gridProperties'][attr]
         if size<n:req.append({'appendDimension':dict(sheetId=sid,dimension=kind,length=n-size)})
     def cell(v):
-        return {'userEnteredValue':{'numberValue':v} if isinstance(v,(int,float)) else {'stringValue':str(v)}}
+        return {'userEnteredValue':{'numberValue':v} if isinstance(v,(int,float)) else {'stringValue':str(v if v is not None else "")}}
     req.append({'updateCells':dict(range=dict(sheetId=sid,startRowIndex=0,endRowIndex=height,startColumnIndex=0,endColumnIndex=len(values[0])),
        fields='userEnteredValue',rows=[{'values':[cell(v) for v in row]} for row in values])})
     return {'requests':req}
@@ -52,6 +52,7 @@ def sync_once(desk,sid,client):
         write_record(db,k,state);db.commit()
 
 def start_mirror(desk):
+    desk.retry=threading.Event()
     sid=os.getenv('LEDGER_SPREADSHEET_ID')
     desk.sync='Sheets offline'
     if not sid or not os.getenv('GOOGLE_APPLICATION_CREDENTIALS'):return
@@ -64,13 +65,25 @@ def start_mirror(desk):
                 desk.collect()
                 with getattr(desk,'cloud_gate',desk.lock),AuthorizedSession(creds) as client:
                     desk.collect()
-                    with closing(desk.db()) as db:previous=stored(db,'mirror:'+sid)
-                    sync_once(desk,sid,client)
+                    managed=os.getenv('MANAGED_SHEETS')=='1'
+                    key=('mirror:managed:' if managed else 'mirror:')+sid
+                    with closing(desk.db()) as db:previous=stored(db,key)
+                    if managed:
+                        from register import publish
+                        current=publish(desk,sid,client)
+                    else:
+                        sync_once(desk,sid,client)
+                        with closing(desk.db()) as db:current=stored(db,key,{})
+                    desk.sheet_meta=dict(updated=current.get('updated'),count=current.get('counts',{}).get('Payment Register',current.get('count',1))-1,
+                        gid=current.get('ids',{}).get('Payment Register',current.get('id')),managed=managed)
+
                     if hasattr(desk,'cloud_gate'):
                         with closing(desk.db()) as db:
-                            if previous!=stored(db,'mirror:'+sid):desk.persist()
+                            if previous!=stored(db,key):desk.persist()
                 held=sum(x['status']=='verified' and x.get('assumed_currency',False) and not x.get('sample_inr') for x in desk.snapshot()['rows'])
                 desk.sync='Sheets connected'+(f' · {held} currencies held' if held else '')
             except Exception as exc:desk.sync='Sheets paused · '+type(exc).__name__
-            threading.Event().wait(60)
+            desk.retry.wait(60)
+            desk.retry.clear()
     threading.Thread(target=worker,daemon=True).start()
+
