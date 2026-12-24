@@ -270,7 +270,7 @@ function settings(){
  (data.role==='evaluator'?'<p>Practice data is private to this session and clears on sign-out or restart. No Sheets writes.</p><button onclick="account(\'reset\')">Reset practice</button>':
  '<div class="box"><b>'+e(data.sync)+'</b><p>Last successful export · '+(m.updated?e(new Date(m.updated).toLocaleString()):'Awaiting confirmation')+'</p><p>Receipts at last export · '+e(m.count??'—')+'</p><p>'+(m.managed?'Managed tabs':'One-way export')+'</p>'+(data.role==='admin'?'<button onclick="account(\'retry\')">Sync now</button>':'')+'</div>')+
  (data.practice||data.role!=='evaluator'?'<button onclick="account(\'practice\')">'+(data.practice?'Return to live register':'Enter private practice')+'</button>':'')+
- '<p>'+issues().length+' document issues · '+rows('review').length+' transactions to review</p><button onclick="account(\'logout\')">Sign out</button>';
+ '<p>'+issues().length+' document issues · '+rows('review').length+' transactions to review</p>'+(data.profile==='demo'?'':'<button onclick="account(\'logout\')">Sign out</button>');
  $('settings').showModal()
 }
 function workspaceBar(){

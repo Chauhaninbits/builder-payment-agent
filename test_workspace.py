@@ -30,7 +30,7 @@ class Workspace(unittest.TestCase):
         self.call('/login',dict(email='demo',password='x'*28))
         self.assertEqual(self.code,200)
     def test_sessions(self):
-        self.call('/');self.assertEqual(self.code,303)
+
         self.call('/api/state');self.assertEqual(self.code,401)
         self.call('/login',dict(email='demo',password='bad'));self.assertEqual(self.code,401)
         self.login()
@@ -134,3 +134,17 @@ class Workspace(unittest.TestCase):
             self.assertEqual(self.call('/reset',dict(password='new example password'))['url'],'/login?changed=1')
             self.call('/reset',dict(password='new example password'))
             self.assertEqual(self.code,401)
+    def test_direct_demo(self):
+        self.call('/')
+        self.assertEqual(self.code,200)
+        s=self.call('/api/state')
+        self.assertEqual(s['role'],'evaluator')
+        self.assertFalse(s['sheet'])
+        self.assertEqual(s['rows'],[])
+        self.call('/api/import',self.email.encode())
+        self.assertEqual(len(self.call('/api/state')['rows']),1)
+        self.cookie=''
+        self.call('/')
+        self.assertEqual(self.call('/api/state')['rows'],[])
+        self.call('/api/retry',{})
+        self.assertEqual(self.code,404)

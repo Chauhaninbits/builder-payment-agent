@@ -147,6 +147,14 @@ def protect(app,password,live):
             except Exception:
                 if method=='GET':return redirect('/login?failed=1')
                 return fail('Check your credentials and workspace access.','401 Unauthorized')
+        if path=='/' and method=='GET' and not session and os.getenv('DISABLE_DEMO')!='1':
+            with lock:
+                if sum(v.get('guest',False) for v in sessions.values())>=100:
+                    return fail('Practice workspaces are busy. Try again later.','503 Service Unavailable')
+                sid=secrets.token_urlsafe(32)
+                session=dict(user='demo',role='evaluator',guest=True,expires=time.time()+7200)
+                sessions[sid]=session
+                headers.append(('Set-Cookie','__Host-ledger='+sid+'; Secure; HttpOnly; Path=/; SameSite=Lax'))
         role=session.get('role')
         if not role or (session['user']!='demo' and members().get(session['user'])!=role):
             return redirect('/login') if path=='/' else fail('Sign in again','401 Unauthorized')
@@ -159,6 +167,7 @@ def protect(app,password,live):
         if path in ('/api/import','/api/decision') and env.get('HTTP_X_WORKSPACE')!=role:
             return fail('Workspace changed. Refresh before continuing.','409 Conflict')
         if path=='/api/reset' and role=='evaluator' and method=='POST':
+            if session.get('guest'):return issue({},0,False)
             return issue(dict(user=session['user'],role=session['role'],practice=session.get('practice')),28800,False)
         if method=='POST' and path=='/api/retry' and role=='admin':
             live.retry.set()
