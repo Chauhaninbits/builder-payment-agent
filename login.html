@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Ledger</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f5;color:#153335;font:16px/1.55 system-ui}main{display:grid;grid-template-columns:1fr 1fr;min-height:100vh}section,form{padding:clamp(28px,7vw,110px);display:flex;flex-direction:column;justify-content:center}section{background:radial-gradient(ellipse at bottom left,#186c62,transparent 65%),#102f32;color:white}strong{font-size:25px;letter-spacing:-1px}strong span{color:#8ce0bc}h1{font-size:clamp(36px,4.4vw,78px);line-height:1.07;letter-spacing:-.055em;margin:15vh 0 20px}section p{color:#c3d8d4;max-width:380px}section small{margin-top:auto;color:#9cc8bf}h2{font-size:32px;margin:0;letter-spacing:-1px}form{margin:auto;max-width:610px;width:100%}label{font-size:14px;font-weight:550;margin:12px 0 5px}input:not([type=checkbox]),button,a{padding:13px;border:1px solid #cddbd6;border-radius:9px;font:inherit;background:white;color:inherit}button,a{cursor:pointer;font-weight:600;text-align:center;text-decoration:none;margin:8px 0}button:hover,a:hover{border-color:#167566}button[type=submit]{background:#136659;color:white}div{display:flex;justify-content:space-between;flex-wrap:wrap}button[type=button]{background:none;border:none;font-size:14px;padding:0;color:#136659}p{color:#536e68}output{color:#a43b23;font-size:14px}#tips{font-size:13px} [hidden]{display:none!important}
+@media(max-width:760px){main{display:block}h1{margin:24px 0 0}section p,section small{display:none}}
+</style>
+<main><section><strong><span>≡ ✓</span> Ledger</strong><h1>Every receipt,<br>backed by<br>evidence.</h1><p>Trace incoming payments from the original email to the verified collection register.</p><small>COLLECTIONS &nbsp; / &nbsp; PAYMENT OPERATIONS</small></section>
+<form><h2>Welcome back</h2><p id="tips">Sign in to your collections workspace.</p>
+<label for="email">Email or demo username</label><input id="email" autocomplete="username" required>
+<label for="password" id="pwdLabel">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<div><label><input type="checkbox" id="remember"> Remember me</label><button id="show" type="button">Show password</button></div>
+<label id="code" hidden>Recovery code <input id="otp" autocomplete="one-time-code"></label>
+<output role="status"></output><button type="submit">Sign in</button>
+<a href="/google" hidden>Continue with Google</a><button id="forgot" type="button" hidden>Forgot password?</button>
+</form></main>
+<script>
+const q=s=>document.querySelector(s),msg=q('output'),pwd=q('#password'),submit=q('[type=submit]');
+q('a').hidden=!GOOGLE_ENABLED;q('#forgot').hidden=!AUTH_ENABLED;
+if(location.search)msg.textContent='Sign-in failed. Check your workspace access.';
+q('#show').onclick=()=>{pwd.type=pwd.type==='password'?'text':'password';q('#show').textContent=pwd.type==='password'?'Show password':'Hide password'};
+async function send(path){
+ msg.textContent='Working…';submit.disabled=true;
+ try{
+ const r=await fetch('/'+path,{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:JSON.stringify({
+ email:q('#email').value,password:path==='forgot'?'':pwd.value,otp:q('#otp').value,remember:q('#remember').checked})});
+ const d=await r.json();if(!r.ok)throw Error(d.error);
+ if(d.sent){q('#code').hidden=false;pwd.value='';pwd.minLength=12;pwd.autocomplete='new-password';q('#pwdLabel').textContent='New password (12+ characters)';submit.textContent='Reset password';msg.textContent='If your account is eligible, check your email for a code.'}
+ else location.replace('/'+location.hash)
+ }catch(err){msg.textContent=err.message}finally{submit.disabled=false}
+}
+q('#forgot').onclick=()=>q('#email').value?send('forgot'):msg.textContent='Enter your email first.';
+q('form').onsubmit=ev=>{ev.preventDefault();send(q('#code').hidden?'login':'reset')}
+</script></html>

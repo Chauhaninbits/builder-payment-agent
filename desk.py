@@ -286,7 +286,7 @@ class Desk:
             action=body.get('action')
             note=body.get('note','').strip()
             if not note or len(note)>1000:raise ValueError('Enter a short reason for the audit history.')
-            e=dict(action=action,note=note)
+            e=dict(action=action,note=note,actor=body.get('actor','Local'))
             if action in ('map','unmap'):
                 alias=body.get('alias','').strip()
                 builder=body.get('builder','').strip()
@@ -311,7 +311,7 @@ class Desk:
                     try:dt.date.fromisoformat(changes['date'])
                     except ValueError:raise ValueError('Use a valid date.')
                     if not all(changes.values()) or not re.fullmatch('[A-Z]{3}',changes['currency']):raise ValueError('Provide a builder, reference, date, currency and positive amount.')
-                    if any(y['id']!=x['id'] and y['status']=='verified' and all(norm(y[k])==norm(changes[k]) for k in changes) for y in s['rows']):raise ValueError('A matching receipt already exists.')
+                    if any(y['id']!=x['id'] and y['status']=='verified' and all(norm(y[k])==norm(changes[k]) for k in ('reference','amount','currency','date')) for y in s['rows']):raise ValueError('A matching receipt already exists.')
                 e.update(id=x['id'],version=x['version'],label=x.get('label',x.get('source')),changes=changes,
                          before={k:x.get(k) for k in ['status','reference','amount','currency','builder','date']})
             db.execute('insert into events(stamp,data) values (?,?)',(now(),json.dumps(e)))
@@ -400,3 +400,4 @@ def csv_export(rows):
         values={k:str(row.get(k,'')) for k in fields}
         writer.writerow({k:"'"+v if v.lstrip().startswith(('=','+','-','@')) else v for k,v in values.items()})
     return stream.getvalue().encode('utf-8-sig')
+

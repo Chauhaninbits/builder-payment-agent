@@ -9,6 +9,12 @@ from urllib.parse import unquote
 desk=Desk(os.getenv('DESK_DATA','data/gemini'))
 
 def application(env,start):
+    desk=env.get('ledger.desk',globals()['desk'])
+    role=env.get('ledger.role','admin')
+    sid='' if role=='evaluator' else os.getenv('LEDGER_SPREADSHEET_ID','')
+    meta=getattr(desk,'sheet_meta',{})
+    link='https://docs.google.com/spreadsheets/d/'+sid+'/edit#gid='+str(meta.get('gid') or 0) if sid else ''
+
     def send(code,value):
         data=value if isinstance(value,bytes) else json.dumps(value).encode()
         start(code,[('Content-Type','text/html; charset=utf-8' if isinstance(value,bytes) else 'application/json'),('Cache-Control','no-store'),('Content-Length',str(len(data)))])
@@ -23,7 +29,7 @@ def application(env,start):
         try:
             if path=='/api/state':
                 desk.collect()
-                return send('200 OK',dict(desk.snapshot(),sync=getattr(desk,'sync','Sheets offline')))
+                return send('200 OK',dict(desk.snapshot(),profile=env.get('ledger.user','Local'),role=role,sheet=link,meta=meta,sync=getattr(desk,'sync','Sheets offline')))
             if path=='/api/receipts.csv':return binary(csv_export(desk.snapshot()['rows']),'text/csv; charset=utf-8')
             if path.startswith('/api/source/'):
                 desk.snapshot()
@@ -48,9 +54,18 @@ def application(env,start):
             raw=env['wsgi.input'].read(size)
             if path=='/api/import':
                 message=desk.ingest(unquote(env.get('HTTP_X_FILENAME','')),raw,key)
-                return send('200 OK',dict(message=message))
+                from desk import sha
+                source=sha(raw)
+                snap=desk.snapshot()
+                rows=[x for x in snap['rows'] if x['source'].split('/')[0]==source]
+                if hasattr(desk,'retry'):desk.retry.set()
+                return send('200 OK',dict(message=message,source=source,rows=rows,issues=sum(x['id'].startswith(source+':') for x in snap['documents'])))
             if path=='/api/decision':
-                desk.decide(json.loads(raw))
+                body=json.loads(raw)
+                if role!='admin' and body.get('action') in ('map','unmap'):
+                    return send('403 Forbidden',dict(error='Only admins can change the directory.'))
+                desk.decide(dict(body,actor=env.get('ledger.user','Local')))
+                if hasattr(desk,'retry'):desk.retry.set()
                 return send('200 OK',dict(message='Decision saved'))
             return send('404 Not Found',dict(error='Unknown endpoint'))
         except ValueError as exc:return send('400 Bad Request',dict(error=str(exc)))
@@ -96,3 +111,4 @@ if __name__=='__main__':
         if os.getenv('GEMINI_API_KEY') and os.getenv('DESK_INVESTIGATE')=='1':
             threading.Thread(target=agent_worker,args=(desk,os.environ['GEMINI_API_KEY']),daemon=True).start()
         server.serve_forever()
+
