@@ -84,6 +84,22 @@ def resolve(rows,names,bodies,registers):
     for x in out:
         if (x['source'],x['part']) in registers and x['status']!='excluded':decision(x,'pending','cheque clearance')
         if x['reference']:groups[x['currency'],x['reference']].append(x)
+    # Short cheques require an independently repeated statement, never just a number.
+    batches=defaultdict(list)
+    for x in out:
+        batches[x['source'],x['part'],x['page']].append(x)
+    signatures={}
+    for batch in batches.values():
+        if len({v['reference'] for v in batch if len(v['reference'])>=8})<3:continue
+        signature=[]
+        for v in batch:
+            context=tuple(sorted(norm(v[k]) for k in ('bank','account') if norm(v[k])))
+            if not context or not v['amount'] or not v['date'] or not v['reference']:break
+            signature.append((context,v['date'],v['amount'],v['currency'],v['reference'],
+                              norm(byid[v['id']]['narration']),v['status']))
+        if len(signature)==len(batch):
+            sig=tuple(signature)
+            for v in batch:signatures[v['id']]=sig
     for group in groups.values():
         for x in group:
             r=byid[x['id']]
@@ -121,7 +137,9 @@ def resolve(rows,names,bodies,registers):
                 decision(y,'duplicate','repeated in revision',x['id'])
                 seen[key]=x
                 continue
-            if len(x['reference'])<8 or not identity or (raw['balance'] and prior['balance'] and money(raw['balance'])!=money(prior['balance'])) or (x['invoice'] and y['invoice'] and x['invoice']!=y['invoice']):
+            same_statement=(x['source']!=y['source'] and x['id'] in signatures and
+                            signatures[x['id']]==signatures.get(y['id']) and x['builder']==y['builder'])
+            if (len(x['reference'])<8 and not same_statement) or not identity or (raw['balance'] and prior['balance'] and money(raw['balance'])!=money(prior['balance'])) or (x['invoice'] and y['invoice'] and x['invoice']!=y['invoice']):
                 for v in [x,y]:decision(v,'review','reference collision')
             elif x['status']==y['status']:
                 decision(x,'duplicate','repeat evidence',y['id'])
