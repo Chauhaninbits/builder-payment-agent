@@ -12,6 +12,8 @@ def members():
 def provider(path,body,token=None):
     import requests
     headers={'apikey':os.environ['SUPABASE_PUBLISHABLE_KEY']}
+    if path.startswith('recover?'):
+        headers['Referer']=parse_qs(path.split('?')[1])['redirect_to'][0]
     if token:headers['Authorization']='Bearer '+token
     response=requests.request('PUT' if token else 'POST',os.environ['SUPABASE_URL'].rstrip('/')+'/auth/v1/'+path,
                               headers=headers,json=body,timeout=12)
@@ -87,6 +89,14 @@ def protect(app,password,live):
         if method=='POST' and (env.get('HTTP_X_DESK')!='1' or env.get('HTTP_SEC_FETCH_SITE','same-origin')!='same-origin'):
             return fail('Use the application')
         if path in ('/logout','/api/logout') and method=='POST':return issue({},0,url='/login')
+        if path=='/recovery' and method=='GET':
+            try:
+                code=parse_qs(env.get('QUERY_STRING',''))['code'][0]
+                email=session['recover_email']
+                result=provider('token?grant_type=pkce',dict(auth_code=code,code_verifier=session['recover_verifier']))
+                if result['user']['email'].lower()!=email or email not in members():raise ValueError()
+                return issue(dict(reset_email=email,reset_token=result['access_token']),600,False,'/login?reset=1')
+            except Exception:return redirect('/login?expired=1')
         if path=='/login' and method=='GET':
             page=Path(__file__).with_name('login.html').read_text()
             return send(page.replace('AUTH_ENABLED',json.dumps(auth)).replace('GOOGLE_ENABLED',json.dumps(google)).encode(),mime='text/html; charset=utf-8')
@@ -111,17 +121,23 @@ def protect(app,password,live):
                 if path=='/callback':
                     result=provider('token?grant_type=pkce',dict(auth_code=parse_qs(env['QUERY_STRING'])['code'][0],code_verifier=session['verifier']))
                 elif path=='/forgot':
+                    verifier=secrets.token_urlsafe(48)
+                    challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
                     if email in members():
-                        try:provider('recover',dict(email=email))
-                        except Exception:pass
-                    return send({'sent':True})
+                        try:
+                            provider('recover?'+urlencode(dict(redirect_to=origin+'/recovery')),
+                                     dict(email=email,code_challenge=challenge,code_challenge_method='s256'))
+                        except Exception:
+                            return fail('Email delivery unavailable. Wait before trying again.','503 Service Unavailable')
+                    return issue(dict(recover_email=email,recover_verifier=verifier),3600,False,url='/login?sent=1')
                 elif path=='/reset':
+                    email=session['reset_email']
                     if email not in members() or len(pwd)<12:raise ValueError()
-                    result=provider('verify',dict(type='recovery',email=email,token=body['otp']))
-                    provider('user',dict(password=pwd),result['access_token'])
+                    provider('user',dict(password=pwd),session['reset_token'])
                     with lock:
                         for k in list(sessions):
                             if sessions[k].get('user')==email:sessions.pop(k)
+                    return issue({},0,False,url='/login?changed=1')
                 else:
                     result=provider('token?grant_type=password',dict(email=email,password=pwd))
                 user=result['user']

@@ -16,7 +16,15 @@
 <script>
 const q=s=>document.querySelector(s),msg=q('output'),pwd=q('#password'),submit=q('[type=submit]');
 q('a').hidden=!GOOGLE_ENABLED;q('#forgot').hidden=!AUTH_ENABLED;
-if(location.search)msg.textContent='Sign-in failed. Check your workspace access.';
+const reset=location.search==='?reset=1';
+if(reset){
+ q('h2').textContent='Choose a new password';q('#tips').textContent='Use at least 12 characters.';
+ q('#email').disabled=true;q('#email').hidden=true;q('label[for=email]').hidden=true;
+ q('#remember').parentNode.hidden=true;q('a').hidden=true;q('#forgot').hidden=true;
+ pwd.minLength=12;pwd.autocomplete='new-password';q('#pwdLabel').textContent='New password';submit.textContent='Reset password';
+}else if(location.search==='?expired=1')msg.textContent='Link expired or opened in another browser. Request a new link here.';
+else if(location.search==='?changed=1')q('#tips').textContent='Password updated. Sign in with your new password.';
+else if(location.search)msg.textContent='Sign-in failed. Check your workspace access.';
 q('#show').onclick=()=>{pwd.type=pwd.type==='password'?'text':'password';q('#show').textContent=pwd.type==='password'?'Show password':'Hide password'};
 async function send(path){
  msg.textContent='Working…';submit.disabled=true;
@@ -24,10 +32,10 @@ async function send(path){
  const r=await fetch('/'+path,{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:JSON.stringify({
  email:q('#email').value,password:path==='forgot'?'':pwd.value,otp:q('#otp').value,remember:q('#remember').checked})});
  const d=await r.json();if(!r.ok)throw Error(d.error);
- if(d.sent){q('#code').hidden=false;pwd.value='';pwd.minLength=12;pwd.autocomplete='new-password';q('#pwdLabel').textContent='New password (12+ characters)';submit.textContent='Reset password';msg.textContent='If your account is eligible, check your email for a code.'}
- else location.replace('/'+location.hash)
+ if(path==='forgot'){pwd.value='';q('#tips').textContent='If your account is eligible, open the newest email link in this same browser.';msg.textContent=''}
+ else location.replace(reset?d.url:'/'+location.hash)
  }catch(err){msg.textContent=err.message}finally{submit.disabled=false}
 }
 q('#forgot').onclick=()=>q('#email').value?send('forgot'):msg.textContent='Enter your email first.';
-q('form').onsubmit=ev=>{ev.preventDefault();send(q('#code').hidden?'login':'reset')}
+q('form').onsubmit=ev=>{ev.preventDefault();send(reset?'reset':'login')}
 </script></html>

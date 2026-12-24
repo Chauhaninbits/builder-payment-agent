@@ -121,3 +121,16 @@ class Workspace(unittest.TestCase):
         client.get.return_value.json.return_value={'sheets':[dict(properties=dict(title=k,sheetId=v,gridProperties=dict(rowCount=100,columnCount=20))) for k,v in state['ids'].items()]}
         register.publish(self.d,'test',client)
         self.assertEqual(client.post.call_count,2)
+    def test_recovery(self):
+        email='member@example.invalid'
+        with patch.dict(os.environ,SUPABASE_URL='https://example.invalid',SUPABASE_PUBLISHABLE_KEY='test',LEDGER_MEMBERS=json.dumps({email:'admin'})),patch('access.provider') as auth:
+            self.app=access.protect(web.application,'x'*28,self.d)
+            self.call('/forgot',dict(email=email))
+            self.assertIn('redirect_to=',auth.call_args.args[0])
+            self.assertIn('code_challenge',auth.call_args.args[1])
+            auth.return_value={'user':{'email':email},'access_token':'fixture'}
+            self.call('/recovery',QUERY_STRING='code=fixture')
+            self.assertEqual(self.code,303)
+            self.assertEqual(self.call('/reset',dict(password='new example password'))['url'],'/login?changed=1')
+            self.call('/reset',dict(password='new example password'))
+            self.assertEqual(self.code,401)
