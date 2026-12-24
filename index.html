@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payment intake</title>
+<style>body{font:16px/1.5 system-ui;background:#eff4f6;color:#16344a;margin:6vh auto;width:min(94%,1080px)}main{background:white;border-radius:16px;padding:4vw}small{font-weight:bold;color:#046856;letter-spacing:.13em}h1{letter-spacing:-1px}button,a{background:#096c5d;color:white;font:inherit;padding:10px 18px;border:0;border-radius:7px;cursor:pointer}button:disabled{opacity:.5}input{display:block;margin:20px 0}section{overflow:auto}td,th{padding:9px;text-align:left;font-size:14px;border-bottom:1px solid #ddd;white-space:nowrap}th{background:#edf5f4}pre{white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#8c4900}</style>
+<main><small>PAYMENT INTAKE / STATEMENT CHECKS</small><h1>Read a payment document</h1>
+<p>Choose a PDF, JPEG, PNG or original email (.eml) up to 16 MiB. Extraction sends the file contents to Gemini. Missing amounts are calculated only when balances, counts and totals agree.</p>
+<input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.eml"><button disabled id="run">Extract with Gemini</button> <a hidden id="save" download="statement-review.json">Download JSON</a>
+<p id="status" role="status">Checking server…</p><section id="out"></section></main>
+<script>
+const g=id=>document.getElementById(id),state=g('status'),button=g('run'),out=g('out');
+fetch('/health').then(r=>r.json()).then(h=>{button.disabled=!h.key_configured;state.textContent=h.key_configured?'Configured model: '+h.model:'Server setup required. Gemini key is missing.'}).catch(()=>state.textContent='Cannot reach server.');
+button.onclick=async()=>{
+const f=g('file').files[0];if(!f){state.textContent='Choose a file first.';return}
+button.disabled=true;out.replaceChildren();g('save').hidden=true;state.textContent='Reading document…';
+try{
+const r=await fetch('/extract',{method:'POST',body:f,headers:{'X-Extension':f.name.split('.').pop()}}),d=await r.json();if(!r.ok)throw Error(d.error);
+const rows=d.effective_rows,checks=d.statement_checks;
+state.textContent=(d.status==='partial'?'Incomplete. ':'')+rows.length+' rows. '+checks.filter(x=>x.status==='derived').length+' amounts recovered. '+(rows.length?'Source readings are included in the download.':'Inspect the source. Empty output does not confirm zero payments.');
+const add=(el,tag,text)=>{const n=document.createElement(tag);n.textContent=text;el.append(n);return n};
+for(const c of checks){
+if(c.status==='derived')add(out,'p',c.file+' · Row '+c.row+' · '+c.reference+' · Calculated '+c.side+' '+c.currency+' '+c.amount+' from balances '+c.previous_balance+' and '+c.current_balance+'. The missing amount from printed totals is '+c.total_residual+'.');
+if(c.status==='request_clear_copy')add(out,'p',c.file+' needs a clearer copy.');
+}
+add(out,'h3','Source notes and remaining checks');
+for(const alert of d.alerts)add(out,'p',alert.join(' — '));
+if(rows.length){const t=add(out,'table',''),head=t.insertRow(),cols=['file','page','row','amount_status','credit','debit','reference',...Object.keys(rows[0]).filter(k=>!['file','page','row','amount_status','credit','debit','reference','source_preview','part','source'].includes(k)&&rows.some(x=>x[k]))];for(const k of cols)add(head,'th',k);for(const row of rows){const tr=t.insertRow();for(const k of cols)tr.insertCell().textContent=row[k]}}
+g('save').href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));g('save').hidden=false
+}catch(e){state.textContent=e.message}finally{button.disabled=false}}
+</script></html>
