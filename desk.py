@@ -340,10 +340,12 @@ def receive_mail(desk,box,folder,key):
             code,parts=box.uid('fetch',uid,'(BODY.PEEK[]<0.16777217>)')
             if code!='OK':raise ValueError('Mail download failed')
             data=next(p[1] for p in parts if isinstance(p,tuple))
+            if len(data)>16*1024**2:continue
             status=desk.ingest('Mail '+uid.decode()+'.eml',data,key)
             if not status.startswith('Partial'):
                 write_record(db,prefix+':'+uid.decode(),True)
                 db.commit()
+                if hasattr(desk,'retry'):desk.retry.set()
 
 def agent_worker(desk,key):
     retries=0

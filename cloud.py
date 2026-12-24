@@ -16,7 +16,7 @@ TABLES=('settings','sources','deliveries','events')
 def records(d):
     with closing(d.db()) as db:
         result={k:list(db.execute('select * from '+k+' order by rowid')) for k in TABLES}
-    result['settings']=[r for r in result['settings'] if r[0] in ('master','sample_currency_versions') or r[0].startswith(('agent:','mirror:'))]
+    result['settings']=[r for r in result['settings'] if r[0] in ('master','sample_currency_versions') or r[0].startswith(('agent:','mirror:','imap:'))]
     return result
 
 def assets(d):

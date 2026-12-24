@@ -55,6 +55,9 @@ def classify(r,terms):
            amount_status=r['amount_status'],source_preview=r['source_preview'])
     if 'opening balance' in text:decision(x,'excluded','opening balance')
     elif 'reversal' in text and debit:decision(x,'excluded','reversal debit')
+    elif re.search(r'\b(failed|declined|unsuccessful|reversed|cancelled|canceled|bounced|voided)\b',text):decision(x,'excluded','failed, cancelled or reversed payment')
+    elif re.search(r'\b(not (?:yet )?(?:received|credited|paid)|awaiting payment|will (?:be |make |send |transfer |pay)|scheduled|promised|expected (?:by|on)|due tomorrow)\b',text):decision(x,'pending','payment not yet confirmed')
+    elif re.search(r'\b(confirm (?:if|whether)|outstanding balance|payment request|please pay|reversal)\b',text):decision(x,'review','payment needs confirmation')
     elif 'returned' in text or 'crossed out' in text:decision(x,'excluded','returned or cancelled')
     elif debit:decision(x,'excluded','outgoing debit')
     elif re.search(r'own trf|own transfer|interest credit|neft return|salary transfer',text):decision(x,'excluded','non-collection')
@@ -251,3 +254,4 @@ def run(folder,quiet=False,check_unknown=False):
     if not quiet:print(summary)
     return out
 if __name__=='__main__':run(Path(sys.argv[1]))
+

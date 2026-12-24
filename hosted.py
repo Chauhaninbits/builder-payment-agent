@@ -48,5 +48,10 @@ def create():
     web.desk=d
     d.cloud_gate=gate
     start_mirror(d)
+    from evaluate import run_once
+    threading.Thread(target=run_once,daemon=True).start()
+    if os.getenv('DEMO_GMAIL_OPT_IN')=='fictional-only' and os.getenv('DESK_LABEL')=='LedgerDemo' and all(os.getenv(k) for k in ('DESK_EMAIL','DESK_MAIL_PASSWORD','GEMINI_API_KEY')):
+        from desk import watch
+        threading.Thread(target=watch,args=(d,),daemon=True).start()
     return protect(web.application,os.environ['DEMO_PASSWORD'],d)
 

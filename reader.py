@@ -260,6 +260,26 @@ def native_tables(blob,alias_pairs=None):
 def preview_suffix(fmt):
     return {'text':'.txt','image/png':'.png','image/jpeg':'.jpg'}[fmt]
 
+def labelled_receipt(blob):
+    """Accept only complete, single-record, explicitly labelled plain-text credits."""
+    text=blob.decode()
+    if '<' in text:return
+    values={}
+    for line in text.splitlines():
+        if not line.strip():continue
+        label,sep,v=line.partition(':')
+        k={'sender':'payer','ref':'reference','payment date':'date','remitter':'payer','transaction reference':'reference'}.get(label.strip().lower(),label.strip().lower())
+        if not sep or k in values or k not in ('subject','date','payer','currency','amount','reference','direction','status'):return
+        values[k]=v.strip()
+    if not all(values.get(k) for k in ('payer','amount','reference','currency','date','direction')):return
+    if values['direction'].upper() not in ('CREDIT','CR','CREDITED'):return
+    if not re.fullmatch('[A-Z]{3}',values['currency']) or not re.fullmatch(r'[0-9]+(?:\.[0-9]{1,2})?',values['amount']):return
+    if values.get('status','received').lower() not in ('received','credited','failed','declined','scheduled','reversed','not received'):return
+    row=dict.fromkeys(FIELDS,'')
+    row.update({k:values[k] for k in ('payer','reference','currency','date')})
+    row.update(narration=values['payer']+' '+values.get('status',''),direction='CR',credit=values['amount'],evidence=text)
+    return dict(kind='receipt',context='',rows=[row],controls=[],warnings=[])
+
 def process(name,data,key=None,cache=None,call=invoke,image_body=False):
     pages=[]
     for meta,blob in units(name,data,image_body):
@@ -282,6 +302,9 @@ def process(name,data,key=None,cache=None,call=invoke,image_body=False):
                 result,usage=parsed,{}
                 item['engine']='native_html'
                 item['alias_pairs']=pairs
+            elif not meta['page'] and (parsed:=labelled_receipt(blob)):
+                result,usage=parsed,{}
+                item['engine']='labelled_text'
             elif key is CACHE_ONLY:
                 item['error']='No cached response. Live extraction needed.'
                 continue
@@ -362,3 +385,4 @@ def main():
     print('Total source units:',sum(r['parts'] for r in reports),'Raw rows:' if key else 'No API calls.',len(allrows) if key else '')
     if any(r['status']=='partial' for r in reports):sys.exit('Incomplete inputs. Inspect individual reports.')
 if __name__=='__main__':main()
+
