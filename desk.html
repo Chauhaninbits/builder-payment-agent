@@ -19,32 +19,34 @@ main{margin-left:215px;padding:30px clamp(20px,3vw,54px) 60px;max-width:1850px}h
 }
 @container source (max-width:420px){.paper td,.paper td.long,.paper td.numeric{display:block}.paper td:before{display:block}.paper td:empty{display:none}}
 #findbar{background:white;border-bottom:1px solid var(--line);padding:9px 12px;display:flex;align-items:center;gap:7px}#findbar input{flex:1;padding:8px 11px}#findbar button{padding:7px 10px}#found:not(:empty){font-size:13px;padding:9px 14px;background:#fff3cf;border-bottom:1px solid #ecd797;overflow-wrap:anywhere;max-height:110px;overflow:auto}#found mark{color:inherit;background:#ffde78}.paper .found{outline:2px solid #c68400;background:#fff2bb;border-radius:5px}#band{position:absolute;left:0;right:0;background:#ffdd5260;border:2px solid #d59800;pointer-events:none}
+aside{overflow:auto}main{min-width:0}.compact aside{display:none}.compact main{margin-left:0}#bar{margin-bottom:25px}#profile{overflow-wrap:anywhere;max-width:100%}#drop{display:block;border:2px dashed #97bcb6;border-radius:14px;padding:18px;margin-bottom:12px;background:#f1faf7}#drop input{display:block;max-width:100%;margin-top:10px}#picked{overflow-wrap:anywhere}progress{width:100%;accent-color:#107963}#page>.panel{margin-bottom:18px}#page>.panel button{margin:3px}#upload,#settings{max-height:88vh;overflow:auto}#bar input{width:clamp(160px,25vw,380px)}select{max-width:100%;padding:9px;border-radius:8px;background:white;border:1px solid var(--line)}[hidden]{display:none!important}@media(max-width:700px){main{margin-left:0;padding:15px}#bar input{width:100%}#bar form{order:3;width:100%}.tools>*{max-width:100%}}
 </style>
-<aside><div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 5h18M3 12h10M3 19h5M13 18l3 3 6-9"/></svg>Ledger</div><nav id="nav"></nav><div class="foot"><p id="mode"></p><p style="margin-top:8px">Local workspace</p></div></aside>
-<main><header class="between"><div><h1 id="heading">Overview</h1><p class="muted" id="caption">Loading payments…</p></div><div class="flex"><a id="export" href="/api/receipts.csv" download="receipts.csv">Export receipts</a><button class="prime" onclick="$('upload').showModal()">＋ Import files</button></div></header><div id="page"></div></main>
-<dialog id="upload"><div class="between"><h2>Import documents</h2><button onclick="$('upload').close()">Close</button></div><p class="box">Import emails, PDFs, JPEGs or PNGs up to 16 MiB each. Files that require extraction are sent to Gemini when connected. Exact repeats are skipped.</p><input type="file" id="files" multiple accept=".eml,.pdf,.jpg,.jpeg,.png"><button id="start" class="prime">Process files</button><section class="box"><b>Try a fictional payment</b><p>Import a ₹12,500 bank email, then try the same reference in a second email. This adds a sample to the shared demo register.</p><div class="flex"><button id="sample">Import sample</button><button id="repeat" disabled>Test duplicate</button></div><p class="muted" id="sampleRef"></p></section><div id="progress" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></dialog>
+<aside><div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 5h18M3 12h10M3 19h5M13 18l3 3 6-9"/></svg>Ledger</div><nav id="nav"></nav><div class="foot"><p id="mode"></p><p style="margin-top:8px">Collections workspace</p></div></aside>
+<main><div class="between" id="bar"><button aria-label="Toggle sidebar" onclick="document.body.classList.toggle('compact')">☰</button><form id="global"><input type="search" id="term" placeholder="Search all transactions ↵" aria-label="Search all transactions"></form><a id="sheets" hidden target="_blank" rel="noopener">Open Google Sheets ↗</a><button id="profile" onclick="settings()">Settings</button></div><header class="between"><div><h1 id="heading">Overview</h1><p class="muted" id="caption">Loading payments…</p></div><div class="flex"><a id="export" href="/api/receipts.csv" download="receipts.csv">Export receipts</a><button class="prime" onclick="$('upload').showModal()">＋ Import files</button></div></header><div id="page"></div></main>
+<dialog id="settings"><button onclick="this.parentNode.close()">Close</button><div id="settingsBody"></div></dialog><dialog id="upload"><div class="between"><h2>Import documents</h2><button onclick="$('upload').close()">Close</button></div><p class="box">Import emails, PDFs, JPEGs or PNGs up to 16 MiB each. Files that require extraction are sent to Gemini when connected. Exact repeats are skipped.</p><label id="drop">Drop files here or browse<input type="file" id="files" multiple accept=".eml,.pdf,.jpg,.jpeg,.png"></label><p id="picked"></p><button hidden id="clearFiles">Clear files</button><button id="start" class="prime">Process files</button><section class="box" id="practice" hidden><b>Try a fictional payment</b><p>Import a ₹12,500 bank email, then try the same reference in a second email. Only you see practice uploads.</p><div class="flex"><button id="sample">Import sample</button><button id="ambiguous">Try unknown payer</button><button id="repeat" disabled>Test duplicate</button></div><p class="muted" id="sampleRef"></p></section><div id="progress" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></dialog>
 <dialog id="edit"></dialog>
 <dialog id="proof"><div class="between"><div><h2 id="fileTitle">Source evidence</h2><small id="fileSub"></small></div><div class="flex"><button class="smallbtn" id="full" title="Toggle full screen">Expand</button><button class="close" aria-label="Close viewer" onclick="$('proof').close()">✕</button></div></div><div class="work" id="work"><section class="source"><div class="controls" id="controls"></div><div id="findbar"><input type="search" id="find" aria-label="Find in source" placeholder="Find a payer, builder or reference…" autocomplete="off"><small id="hits" role="status"></small><button id="prevMatch" aria-label="Previous match">↑</button><button id="nextMatch" aria-label="Next match">↓</button></div><div id="found"></div><div id="canvas"></div></section><div id="grip" title="Drag to resize"></div><section id="inspector"></section></div></dialog><div id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id),e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=n=>n.toLocaleString('en-US'),paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h6','M12 3a9 9 0 1 0 .01 0 M12 7v6 M12 17h.01','M4 21V4h10v17m0-12h6v12M2 21h20M7 8h4m-4 4h4m-4 4h4','M3 13l4-9h10l4 9v7H3z M3 13h6l1 3h4l1-3h6','M3 12h4l3-8 4 16 3-8h4','M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5','M3 13l6 6L21 5','M12 3a9 9 0 1 0 .01 0 M12 7v5l3 2','M5 3h10l4 4v14H5zM9 11h6M9 15h6'];
 const icon=i=>'<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="'+paths[i]+'"/></svg>';
-const pages=['Overview','Receipts','Review queue','Builder directory','Inbox','Activity log'],status={verified:'Verified',pending:'Pending',review:'Needs review',duplicate:'Duplicate',superseded:'Superseded',excluded:'Excluded',allocation:'Allocation',rejected:'Excluded',requested:'Requested',resolved:'Resolved',open:'Open'};
+const pages=['Overview','Transactions','Manual review','Builder directory','Processing history','Activity log'],status={verified:'Verified',pending:'Pending',review:'Needs review',duplicate:'Duplicate',superseded:'Superseded',excluded:'Excluded',allocation:'Allocation',rejected:'Excluded',requested:'Requested',resolved:'Resolved',open:'Open'};
 let data,view=0,query='',filter='',currency='',visible=[],active,parts=[],pos=0,zoom=1,angle=0,seq=0,timer,dirty=false;
 const fmt=(c,n)=>n?new Intl.NumberFormat(c==='INR'?'en-IN':'en-US',{style:'currency',currency:/^[A-Z]{3}$/.test(c)?c:'INR',currencyDisplay:c==='INR'?'symbol':'code',minimumFractionDigits:2,maximumFractionDigits:2}).format(+n):'—';
 const amt=x=>fmt(x.currency,x.amount),day=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—',title=x=>x.builder||x.payer||x.narration||x.file,tag=(s,t)=>'<span class="pill '+s+'">'+e(t||status[s]||s)+'</span>',field=(k,t,v='',type='text',extra='')=>'<label>'+e(t)+'<input required name="'+k+'" type="'+type+'" value="'+e(v)+'" '+extra+'></label>',note='<label class="wide">Reason for change<textarea required name="note" maxlength="1000" rows="2" placeholder="What evidence supports this decision?"></textarea></label>',builders=()=>'<datalist id="names">'+data.builders.map(x=>'<option value="'+e(x)+'">').join('')+'</datalist>';
 const rows=s=>data.rows.filter(x=>x.status===s),issues=()=>data.documents.filter(x=>x.status!=='resolved'),matches=(...v)=>v.join(' ').toLowerCase().includes(query.toLowerCase());
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',5000)}
-async function api(path,opts){const r=await fetch('/api/'+path,opts),d=await r.json();if(!r.ok)throw Error(d.error);return d}
-async function load(poll=false){try{const d=await api('state');if(poll&&(document.querySelector('dialog[open]')||data&&data.revision===d.revision&&data.fingerprint===d.fingerprint&&data.mode===d.mode&&data.agent_status===d.agent_status&&data.sync===d.sync&&JSON.stringify(data.team)===JSON.stringify(d.team)))return;data=d;render()}catch(err){toast(err.message)}}
-function go(i,f=''){view=i;query='';filter=f;render();window.scrollTo(0,0)}
+async function api(path,opts){const r=await fetch('/api/'+path,opts),d=await r.json();if(r.status===401)location.replace('/login');if(!r.ok)throw Error(d.error);return d}
+async function load(poll=false){try{const d=await api('state');if(poll&&(document.querySelector('dialog[open]')||data&&data.revision===d.revision&&data.fingerprint===d.fingerprint&&data.mode===d.mode&&data.agent_status===d.agent_status&&data.sync===d.sync&&JSON.stringify(data.meta)===JSON.stringify(d.meta)&&JSON.stringify(data.team)===JSON.stringify(d.team)))return;data=d;render()}catch(err){toast(err.message)}}
+function go(i,f=''){constraints={};source='';view=i;query='';filter=f;render();window.scrollTo(0,0)}
 function render(){
 $('nav').innerHTML=pages.map((v,i)=>'<button class="'+(view===i?'active':'')+'" onclick="go('+i+')">'+icon(i)+v+(i===2?'<b>'+rows('review').length+'</b>':'')+'</button>').join('');
 $('mode').textContent=data.mode+' · '+(data.sync||'Sheets offline');$('heading').textContent=pages[view];$('caption').textContent=[data.sources+' sources · '+data.rows.length+' records · '+data.builders.length+' builders · '+(data.sync||'Sheets offline'),'Verified receipts are included in the export automatically.','Only exceptions need a decision.','Connect bank names to builders across existing and future receipts.',data.mode,'Automatic classifications and reviewer decisions.'][view];
 $('export').innerHTML=icon(6)+' Export receipts';
-if(!view)return overview();
-const buttons=[[],['Verified','Pending','Excluded','All records'],['Cases','Transactions','Documents'],['All names','Unresolved','Inactive'],[],['Reviewer','Automation']][view];
+workspaceBar();if(!view){overview();recent();return}
+const buttons=[[],['Verified','Pending','Duplicate','Excluded','All records'],['Cases','Transactions','Documents'],['All names','Unresolved','Inactive'],[],['Reviewer','Automation']][view];
 filter=filter||buttons[0]||'';
 $('page').innerHTML='<div class="tools">'+buttons.map(t=>'<button class="'+(t===filter?'on':'')+'" data-filter="'+t+'">'+t+(t==='Documents'?' · '+issues().length:'')+'</button>').join('')+'<input type="search" id="search" aria-label="Search" placeholder="Search names, references or files…" value="'+e(query)+'">'+(view===3?'<button class="prime" onclick="mapping()">＋ Add bank name</button>':'')+'</div><section id="result"></section>';
+if(view===1){$('result').insertAdjacentHTML('beforebegin',filters());document.querySelectorAll('[data-field]').forEach(b=>b.onchange=()=>{constraints[b.dataset.field]=b.value;result()})}
 $('search').oninput=v=>{query=v.target.value;result()};document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>go(view,b.dataset.filter));result()
 }
 function table(headers,body,heading=''){return '<section class="panel">'+heading+(body?'<div class="scroll"><table><thead><tr>'+headers.map(t=>'<th class="'+(t==='Amount'?'amount':'')+'">'+t+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<div class="empty">No matching entries</div>')+'</section>'}
@@ -74,7 +76,7 @@ return '<div class="box"><div class="between"><b>'+e(title(x))+'</b>'+tag('revie
 }).join('')+'</div>'
 }
 else if(view===1||view===2&&filter==='Transactions'){
-const list=data.rows.filter(x=>(view===2?x.status==='review':filter==='All records'||filter==='Excluded'&&['excluded','duplicate','allocation','superseded','rejected'].includes(x.status)||status[x.status]===filter)&&matches(title(x),x.label,x.file,x.reference,x.payer,x.narration,x.reason,x.amount,x.date,x.currency));
+const list=data.rows.filter(x=>narrow(x)&&(view===2?x.status==='review':filter==='All records'||filter==='Excluded'&&['excluded','duplicate','allocation','superseded','rejected'].includes(x.status)||status[x.status]===filter)&&matches(title(x),x.label,x.file,x.reference,x.payer,x.narration,x.reason,x.amount,x.date,x.currency));
 html=paytable(list,'<div class="heading between"><h2>'+list.length+' '+(view===2?'exceptions':'records')+'</h2><small>Open a row to view its evidence</small></div>')}
 else if(view===2){visible=data.documents.filter(x=>matches(x.source,x.file,x.reason));html=table(['Source','Issue','Status',''],visible.map((x,i)=>'<tr data-i="'+i+'" onclick="openRow('+i+')"><td><b>'+e(x.file)+'</b><small>'+e(x.source)+'</small></td><td>'+e(x.reason)+'</td><td>'+tag(x.status)+'</td><td><button class="plain">View source ↗</button></td></tr>').join(''))}
 else if(view===3){
@@ -85,7 +87,7 @@ else if(view===4){
 const sources=data.team||[];
 const connections=sources.length?'<section class="panel pad" style="margin-bottom:18px"><div class="between"><h2>Team inboxes</h2><b>'+e(data.sync)+'</b></div>'+sources.map(t=>'<div class="line between"><b>'+e(t.employee)+'</b><span>'+e(t.state)+'</span><small>'+e(t.checked?new Date(t.checked).toLocaleString():'')+'</small></div>').join('')+'</section>':'';
 visible=data.inbox.filter(x=>matches(x.label,...(x.employees||[]),...x.parts.map(p=>p.file))).reverse();html=connections+table(['Email or upload','Imported','Source units','Rows',''],visible.map((x,i)=>'<tr data-i="'+i+'" onclick="openRow('+i+')"><td><b>'+e(x.label)+'</b><small>'+e((x.employees||[]).join(' · '))+'</small><small>'+e(x.parts.filter(p=>p.page===1).map(p=>p.file).join(' · '))+'</small></td><td>'+e(new Date(x.stamp).toLocaleDateString())+'</td><td>'+x.parts.length+'</td><td>'+x.count+'</td><td><button class="plain">Inspect ↗</button></td></tr>').join(''))}
-else if(filter==='Reviewer'){html='<div class="panel pad">'+(data.events.filter(x=>matches(x.alias,x.label,x.note,x.action)).map(x=>'<div class="line"><small>'+e(new Date(x.stamp).toLocaleString())+'</small><h3>'+e(x.action==='approved'?'Confirmed':x.action)+' · '+e(x.label||x.alias)+'</h3><p>'+e(x.note)+'</p><small>'+e([x.before?.reference,x.previous,x.changes?.builder||x.builder,x.changes?.amount].filter(Boolean).join(' · '))+'</small></div>').join('')||'<p class="empty">No reviewer changes yet. Open Automation to inspect processing decisions.</p>')+'</div>'}
+else if(filter==='Reviewer'){html='<div class="panel pad">'+(data.events.filter(x=>matches(x.alias,x.label,x.note,x.action)).map(x=>'<div class="line"><small>'+e(new Date(x.stamp).toLocaleString())+' · '+e(x.actor||'Legacy')+'</small><h3>'+e(x.action==='approved'?'Confirmed':x.action)+' · '+e(x.label||x.alias)+'</h3><p>'+e(x.note)+'</p><small>'+e([x.before?.reference,x.previous,x.changes?.builder||x.builder,x.changes?.amount].filter(Boolean).join(' · '))+'</small></div>').join('')||'<p class="empty">No reviewer changes yet. Open Automation to inspect processing decisions.</p>')+'</div>'}
 else html=paytable(data.rows.filter(x=>matches(x.label,x.reference,x.reason,x.builder)),'<div class="heading">Current processing decisions</div>');
 $('result').innerHTML=html}
 function mapping(x={}){const box=$('edit');box.innerHTML='<div class="between"><h2>Builder relationship</h2><button class="close" onclick="$(\'edit\').close()">✕</button></div><div class="box">Use a confirmed bank name. This relationship affects earlier and future receipts.</div><form id="map">'+builders()+field('alias','Bank name',x.alias,'text',x.builder?'readonly':'')+'<br>'+field('builder','Builder',x.builder,'text','list="names"')+'<br>'+note+'<div class="error"></div><div class="flex actions"><button class="prime" value="map">Save relationship</button>'+(x.active?'<button class="danger" value="unmap">Deactivate</button>':'')+'</div></form>';box.showModal();$('map').onsubmit=ev=>submit(ev,{previous:x.builder},box)}
@@ -96,8 +98,8 @@ parts=src.parts;initFind(src);pos=Math.max(0,parts.findIndex(p=>p.preview===acti
 function inspect(){
 const x=active,doc=!!x.notes,box=$('inspector');
 if(x.parts){box.innerHTML='<h2>Source files</h2><p class="muted">'+x.count+' extracted rows</p>'+x.parts.map((p,i)=>'<button class="task" onclick="navigate('+i+')">'+e(p.file)+(p.page?' · '+p.page:'')+'<b>'+p.count+' rows</b></button>').join('')+'<div class="spacer"></div><button class="prime" id="related">View records</button>';$('related').onclick=()=>{$('proof').close();go(1,'All records');$('search').value=query=x.label;result()};return}
-const edit=!doc&&['pending','review'].includes(x.status)&&x.amount_status!=='hold_statement';
-const lines=doc?'':[['Received by',(x.employees||[]).join(', ')],['Date',day(x.date)],['Reference',x.reference],['Currency',x.currency+(x.assumed_currency?' · assumed':x.currency_source?' · '+x.currency_source:'')],['Receiving bank',x.bank],['Account',x.account],['Invoice',x.invoice]].filter(v=>v[1]).map(([k,v])=>'<div><span>'+k+'</span><b>'+e(v)+'</b></div>').join('');
+const edit=!doc&&['verified','pending','review'].includes(x.status)&&x.amount_status!=='hold_statement';
+const lines=doc?'':[['Source location',x.page?'Page '+x.page+' · Row '+x.row:'Email body · Row '+x.row],['Received by',(x.employees||[]).join(', ')],['Date',day(x.date)],['Reference',x.reference],['Currency',x.currency+(x.assumed_currency?' · assumed':x.currency_source?' · '+x.currency_source:'')],['Receiving bank',x.bank],['Account',x.account],['Invoice',x.invoice]].filter(v=>v[1]).map(([k,v])=>'<div><span>'+k+'</span><b>'+e(v)+'</b></div>').join('');
 box.innerHTML=tag(x.status)+'<h2>'+e(title(x))+'</h2>'+(doc?'':'<div class="big">'+amt(x)+'</div>')+'<div class="readout">'+lines+'</div><div class="box '+(x.status==='verified'?'ok':'warn')+'"><b>'+e(x.reason)+'</b><p>'+e(doc?x.notes.map(n=>n.basis).join(' ')||'Request a readable source.':x.amount_status==='derived'?'Calculated from running balances and printed totals.':x.investigation||(x.amount_status==='visible_credit'?'Two readings and the running balances agree. The statement summary remains unresolved.':null)||x.issue||x.note||(x.status==='verified'?'Builder, direction and receipt fields matched. No blocking discrepancy remained.':'Check the evidence before changing this record.'))+'</p>'+(x.agent?'<p>'+e(x.agent)+'</p>':'')+(x.second_read?'<p>Second reading completed.</p>':'')+(doc?x.notes.filter(n=>n.differences).map(n=>'<p>Credit difference · '+e(n.currency)+' '+e(n.differences.credit_total)+'</p>').join(''):'')+'</div>'+
 (doc?'':'<div class="eyebrow">Original entry</div><p style="margin:7px 0 16px">'+e(x.narration||x.evidence||x.payer)+'</p>')+
 (x.reason==='unmapped payer'&&x.payer?'<button id="mapLink" class="plain">Assign this bank name →</button>':'')+
@@ -229,34 +231,99 @@ Content-Type: text/html; charset=utf-8
 `;
  return new File([content],name+'.eml',{type:'message/rfc822'});
 }
-async function importFiles(files,ref=''){
- if(!files.length){$('progress').textContent='Choose a file first.';return}
- const buttons=['start','sample','repeat'].map(id=>$(id));
- buttons.forEach(el=>el.disabled=true);
- $('progress').textContent='';
- try{
- for(const f of files){
-  $('progress').textContent+=f.name+' · ';
-  try{
-   const d=await api('import',{method:'POST',headers:{'X-Desk':'1','X-Filename':encodeURIComponent(f.name)},body:f});
-   $('progress').textContent+=d.message+'\n';
-   if(ref&&['Imported','Already imported'].includes(d.message)){
-    demoRef=ref;sessionStorage.setItem('demoRef',ref);
-   }
-  }catch(err){$('progress').textContent+=err.message+'\n'}
- }
- await load();
- if(ref&&data){
-  const hits=data.rows.filter(r=>r.reference===ref);
-  if(hits.length)$('progress').textContent+=hits.map(r=>(r.builder||'Unknown')+' · '+status[r.status]).join('\n');
- }
- } finally {buttons.forEach(el=>el.disabled=false);demoState()}
+let constraints={},source='',busy=false;
+function narrow(x){
+ const {from,to,builder,unit,employee}=constraints;
+ return (!source||x.source.split('/')[0]===source)&&(!from||x.date>=from)&&(!to||x.date<=to)&&(!unit||unit===x.currency)&&(!builder||builder===x.builder)&&(!employee||x.employees?.includes(employee))
 }
+function filters(){
+ const list=(k,name,vs)=>'<select aria-label="'+name+'" data-field="'+k+'"><option value="">All '+name+'</option>'+[...new Set(vs.filter(Boolean))].sort().map(v=>'<option '+(constraints[k]===v?'selected':'')+'>'+e(v)+'</option>').join('')+'</select>';
+ return '<div class="tools">'+['from','to'].map(k=>'<label>'+k+' <input type="date" data-field="'+k+'" value="'+e(constraints[k])+'"></label>').join('')+list('builder','builders',data.rows.map(x=>x.builder))+list('unit','currencies',data.rows.map(x=>x.currency))+list('employee','employees',data.rows.flatMap(x=>x.employees||[]))+'<button onclick="go(1,filter)">Clear filters</button></div>';
+}
+function totals(items){
+ const sums=new Map();
+ for(const x of items)if(x.status==='verified')sums.set(x.currency,(sums.get(x.currency)||0)+Math.round(Number(x.amount)*100));
+ return [...sums].sort().map(([c,n])=>'<button data-unit="'+e(c)+'"><small>'+e(c)+'</small> '+e(fmt(c,n/100))+'</button>').join(' ')
+}
+function drill(k,v){
+ view=1;query='';source='';filter='Verified';constraints={};
+ if(k==='source'){source=v;filter='All records'}else constraints[k]=v;
+ render();window.scrollTo(0,0)
+}
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-unit],[data-source]');
+ if(b)drill(b.hasAttribute('data-unit')?'unit':'source',b.dataset.unit||b.dataset.source)
+});
+const post=path=>api(path,{method:'POST',headers:{'X-Desk':'1'}});
+async function account(action){
+ try{
+ if(action==='reset'&&!confirm('Clear your practice uploads and decisions?'))return;
+ await post(action);
+ if(action==='retry'){toast('Sync requested');return}
+ sessionStorage.removeItem('demoRef');location.replace('/')
+ }catch(err){toast(err.message)}
+}
+function settings(){
+ const m=data.meta||{};
+ $('settingsBody').innerHTML='<h2>'+e(data.profile)+'</h2><p>'+e(data.role)+' · '+e(data.mode)+'</p>'+
+ (data.role==='evaluator'?'<p>Practice data is private to this session and clears on sign-out or restart. No Sheets writes.</p><button onclick="account(\'reset\')">Reset practice</button>':
+ '<div class="box"><b>'+e(data.sync)+'</b><p>Last successful export · '+(m.updated?e(new Date(m.updated).toLocaleString()):'Awaiting confirmation')+'</p><p>Receipts at last export · '+e(m.count??'—')+'</p><p>'+(m.managed?'Managed tabs':'One-way export')+'</p>'+(data.role==='admin'?'<button onclick="account(\'retry\')">Sync now</button>':'')+'</div>')+
+ '<p>'+issues().length+' document issues · '+rows('review').length+' transactions to review</p><button onclick="account(\'logout\')">Sign out</button>';
+ $('settings').showModal()
+}
+function workspaceBar(){
+ $('sheets').hidden=!data.sheet;
+ if(data.sheet)$('sheets').href=data.sheet;
+ $('profile').textContent=data.role==='evaluator'?'Practice · Settings':data.profile;
+ $('practice').hidden=data.role!=='evaluator';
+ $('nav').insertAdjacentHTML('beforeend','<button onclick="go(2,\'Documents\')">'+icon(9)+'Document exceptions</button><button onclick="settings()">'+icon(5)+'Integrations & settings</button>')
+}
+function recent(){
+ $('page').insertAdjacentHTML('afterbegin','<section class="panel pad"><div class="between"><h2>Verified collections</h2><div class="flex">'+(totals(data.rows)||'No verified receipts yet')+'</div></div></section>');
+ $('page').insertAdjacentHTML('beforeend','<section class="panel pad"><h2>Recent imports</h2>'+data.inbox.slice(-4).reverse().map(x=>'<button data-source="'+e(x.source.split('/')[0])+'">'+e(x.label)+' · '+x.count+' rows</button>').join(' ')+'</section>')
+}
+$('global').onsubmit=ev=>{ev.preventDefault();go(1,'All records');query=$('term').value;$('search').value=query;result()};
+function selection(){
+ $('picked').textContent=[...$('files').files].map(f=>f.name+' · '+Math.ceil(f.size/1024)+' KB').join(' • ');
+ $('clearFiles').hidden=!$('files').files.length
+}
+$('files').onchange=selection;
+$('clearFiles').onclick=()=>{$('files').value='';selection()};
+$('drop').ondragover=ev=>ev.preventDefault();
+$('drop').ondrop=ev=>{ev.preventDefault();if(!busy){$('files').files=ev.dataTransfer.files;selection()}};
+$('upload').oncancel=ev=>{if(busy)ev.preventDefault()};
+async function importFiles(files,ref=''){
+ if(busy)return;
+ const log=$('progress');
+ if(!files.length){log.textContent='Choose a file first';return}
+ busy=true;log.replaceChildren();
+ const buttons=[...$('upload').querySelectorAll('button,input')];
+ buttons.forEach(b=>b.disabled=true);
+ try{
+ for(const [i,f] of files.entries()){
+ const p=document.createElement('section');p.className='box';log.appendChild(p);
+ const started=Date.now();
+ const update=()=>{p.innerHTML='<b>'+e(f.name)+'</b><p>Processing '+(i+1)+' of '+files.length+' · '+Math.floor((Date.now()-started)/1000)+' s</p><progress></progress>'};
+ update();p.scrollIntoView({block:'nearest'});const tick=setInterval(update,1000);
+ try{
+ const d=await api('import',{method:'POST',headers:{'X-Desk':'1','X-Filename':encodeURIComponent(f.name)},body:f});
+ clearInterval(tick);
+ if(ref&&['Imported','Already imported'].includes(d.message)){demoRef=ref;sessionStorage.setItem('demoRef',ref)}
+ const count=k=>d.rows.filter(x=>x.status===k).length;
+ p.innerHTML='<b>'+e(f.name)+' · '+e(d.message)+'</b><p>'+(d.message==='Already imported'?'No new entries. Previous results · ':'')+d.rows.length+' records · '+count('verified')+' verified · '+count('duplicate')+' duplicate · '+count('review')+' review · '+count('pending')+' pending · '+d.issues+' document issues</p><p>'+totals(d.rows)+'</p><small>'+((Date.now()-started)/1000).toFixed(1)+' s · '+(data.role==='evaluator'?'Practice only':d.message==='Already imported'?'Unchanged':'Saved · check Sheets status in Integrations')+'</small><br><button data-source="'+e(d.source)+'">View transactions →</button>';
+ }catch(err){p.textContent=f.name+' · '+err.message}finally{clearInterval(tick)}
+ }
+ await load();$('files').value='';selection()
+ }finally{buttons.forEach(b=>b.disabled=false);busy=false;demoState()}
+}
+$('progress').onclick=ev=>{if(ev.target.closest('button')&&!busy)$('upload').close()};
+$('ambiguous').onclick=()=>{const ref='REVIEW'+Date.now();demoMail('Review-'+ref,ref).text().then(raw=>importFiles([new File([raw.replace('BLUEQUARRY INFRATECH LLP','UNLISTED EXAMPLE LIMITED')],'Review-'+ref+'.eml')]))}
 $('start').onclick=()=>importFiles([...$('files').files]);
 $('sample').onclick=()=>{
  const ref='DEMO'+Date.now();
  importFiles([demoMail('Sample-'+ref,ref)],ref);
 };
 $('repeat').onclick=()=>{if(demoRef)importFiles([demoMail('Repeat-'+demoRef,demoRef)],demoRef)};
-load();setInterval(()=>load(true),20000)
+load().then(()=>{if(data&&location.hash.startsWith('#record=')){const id=location.hash.slice(8);const record=[...data.rows,...data.documents].find(x=>x.id===id);if(record){visible=[record];openRow(0)}else toast('Record unavailable in this workspace')}});setInterval(()=>load(true),10000)
 </script></html>
+
