@@ -29,7 +29,7 @@ def application(env,start):
         try:
             if path=='/api/state':
                 desk.collect()
-                return send('200 OK',dict(desk.snapshot(),profile=env.get('ledger.user','Local'),role=role,sheet=link,meta=meta,sync=getattr(desk,'sync','Sheets offline')))
+                return send('200 OK',dict(desk.snapshot(),practice=env.get('ledger.practice',False),profile=env.get('ledger.user','Local'),role=role,sheet=link,meta=meta,sync=getattr(desk,'sync','Sheets offline')))
             if path=='/api/receipts.csv':return binary(csv_export(desk.snapshot()['rows']),'text/csv; charset=utf-8')
             if path.startswith('/api/source/'):
                 desk.snapshot()
@@ -53,7 +53,8 @@ def application(env,start):
             if not 0<size<=16*1024**2:raise ValueError('Choose a nonempty file under 16 MiB.')
             raw=env['wsgi.input'].read(size)
             if path=='/api/import':
-                message=desk.ingest(unquote(env.get('HTTP_X_FILENAME','')),raw,key)
+                progress=env.get('ledger.progress',lambda stage:None)
+                message=desk.ingest(unquote(env.get('HTTP_X_FILENAME','')),raw,key,progress=progress,actor=env.get('ledger.user'))
                 from desk import sha
                 source=sha(raw)
                 snap=desk.snapshot()

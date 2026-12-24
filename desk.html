@@ -23,7 +23,7 @@ aside{overflow:auto}main{min-width:0}.compact aside{display:none}.compact main{m
 </style>
 <aside><div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 5h18M3 12h10M3 19h5M13 18l3 3 6-9"/></svg>Ledger</div><nav id="nav"></nav><div class="foot"><p id="mode"></p><p style="margin-top:8px">Collections workspace</p></div></aside>
 <main><div class="between" id="bar"><button aria-label="Toggle sidebar" onclick="document.body.classList.toggle('compact')">☰</button><form id="global"><input type="search" id="term" placeholder="Search all transactions ↵" aria-label="Search all transactions"></form><a id="sheets" hidden target="_blank" rel="noopener">Open Google Sheets ↗</a><button id="profile" onclick="settings()">Settings</button></div><header class="between"><div><h1 id="heading">Overview</h1><p class="muted" id="caption">Loading payments…</p></div><div class="flex"><a id="export" href="/api/receipts.csv" download="receipts.csv">Export receipts</a><button class="prime" onclick="$('upload').showModal()">＋ Import files</button></div></header><div id="page"></div></main>
-<dialog id="settings"><button onclick="this.parentNode.close()">Close</button><div id="settingsBody"></div></dialog><dialog id="upload"><div class="between"><h2>Import documents</h2><button onclick="$('upload').close()">Close</button></div><p class="box">Import emails, PDFs, JPEGs or PNGs up to 16 MiB each. Files that require extraction are sent to Gemini when connected. Exact repeats are skipped.</p><label id="drop">Drop files here or browse<input type="file" id="files" multiple accept=".eml,.pdf,.jpg,.jpeg,.png"></label><p id="picked"></p><button hidden id="clearFiles">Clear files</button><button id="start" class="prime">Process files</button><section class="box" id="practice" hidden><b>Try a fictional payment</b><p>Import a ₹12,500 bank email, then try the same reference in a second email. Only you see practice uploads.</p><div class="flex"><button id="sample">Import sample</button><button id="ambiguous">Try unknown payer</button><button id="repeat" disabled>Test duplicate</button></div><p class="muted" id="sampleRef"></p></section><div id="progress" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></dialog>
+<dialog id="settings"><button onclick="this.parentNode.close()">Close</button><div id="settingsBody"></div></dialog><dialog id="upload"><div class="between"><h2>Import documents</h2><button onclick="$('upload').close()">Close</button></div><p class="box">Import emails, PDFs, JPEGs or PNGs up to 16 MiB each. Files that require extraction are sent to Gemini when connected. Exact repeats are skipped.</p><label id="drop">Drop files here or browse<input type="file" id="files" multiple accept=".eml,.pdf,.jpg,.jpeg,.png"></label><p id="picked"></p><button hidden id="clearFiles">Clear files</button><button id="start" class="prime">Process files</button><button id="tryPractice" hidden onclick="account('practice')">Try samples in practice</button><section class="box" id="practice" hidden><b>Try a fictional payment</b><p>Import a ₹12,500 bank email, then try the same reference in a second email. Only you see practice uploads.</p><div class="flex"><button id="sample">Import sample</button><button id="ambiguous">Try unknown payer</button><button id="repeat" disabled>Test duplicate</button></div><p class="muted" id="sampleRef"></p></section><div id="progress" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></dialog>
 <dialog id="edit"></dialog>
 <dialog id="proof"><div class="between"><div><h2 id="fileTitle">Source evidence</h2><small id="fileSub"></small></div><div class="flex"><button class="smallbtn" id="full" title="Toggle full screen">Expand</button><button class="close" aria-label="Close viewer" onclick="$('proof').close()">✕</button></div></div><div class="work" id="work"><section class="source"><div class="controls" id="controls"></div><div id="findbar"><input type="search" id="find" aria-label="Find in source" placeholder="Find a payer, builder or reference…" autocomplete="off"><small id="hits" role="status"></small><button id="prevMatch" aria-label="Previous match">↑</button><button id="nextMatch" aria-label="Next match">↓</button></div><div id="found"></div><div id="canvas"></div></section><div id="grip" title="Drag to resize"></div><section id="inspector"></section></div></dialog><div id="toast" role="status"></div>
 <script>
@@ -35,8 +35,8 @@ const fmt=(c,n)=>n?new Intl.NumberFormat(c==='INR'?'en-IN':'en-US',{style:'curre
 const amt=x=>fmt(x.currency,x.amount),day=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—',title=x=>x.builder||x.payer||x.narration||x.file,tag=(s,t)=>'<span class="pill '+s+'">'+e(t||status[s]||s)+'</span>',field=(k,t,v='',type='text',extra='')=>'<label>'+e(t)+'<input required name="'+k+'" type="'+type+'" value="'+e(v)+'" '+extra+'></label>',note='<label class="wide">Reason for change<textarea required name="note" maxlength="1000" rows="2" placeholder="What evidence supports this decision?"></textarea></label>',builders=()=>'<datalist id="names">'+data.builders.map(x=>'<option value="'+e(x)+'">').join('')+'</datalist>';
 const rows=s=>data.rows.filter(x=>x.status===s),issues=()=>data.documents.filter(x=>x.status!=='resolved'),matches=(...v)=>v.join(' ').toLowerCase().includes(query.toLowerCase());
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',5000)}
-async function api(path,opts){const r=await fetch('/api/'+path,opts),d=await r.json();if(r.status===401)location.replace('/login');if(!r.ok)throw Error(d.error);return d}
-async function load(poll=false){try{const d=await api('state');if(poll&&(document.querySelector('dialog[open]')||data&&data.revision===d.revision&&data.fingerprint===d.fingerprint&&data.mode===d.mode&&data.agent_status===d.agent_status&&data.sync===d.sync&&JSON.stringify(data.meta)===JSON.stringify(d.meta)&&JSON.stringify(data.team)===JSON.stringify(d.team)))return;data=d;render()}catch(err){toast(err.message)}}
+async function api(path,opts){if(opts?.headers&&data)opts.headers['X-Workspace']=data.role;const r=await fetch('/api/'+path,opts),d=await r.json();if(r.status===401)location.replace('/login');if(!r.ok)throw Error(d.error);return d}
+async function load(poll=false){try{const d=await api('state');if(poll&&data&&(data.profile!==d.profile||data.role!==d.role)){location.reload();return}if(poll&&(document.querySelector('dialog[open]')||data&&data.revision===d.revision&&data.fingerprint===d.fingerprint&&data.mode===d.mode&&data.agent_status===d.agent_status&&data.profile===d.profile&&data.role===d.role&&data.sync===d.sync&&JSON.stringify(data.meta)===JSON.stringify(d.meta)&&JSON.stringify(data.team)===JSON.stringify(d.team)))return;data=d;render()}catch(err){toast(err.message)}}
 function go(i,f=''){constraints={};source='';view=i;query='';filter=f;render();window.scrollTo(0,0)}
 function render(){
 $('nav').innerHTML=pages.map((v,i)=>'<button class="'+(view===i?'active':'')+'" onclick="go('+i+')">'+icon(i)+v+(i===2?'<b>'+rows('review').length+'</b>':'')+'</button>').join('');
@@ -90,7 +90,7 @@ visible=data.inbox.filter(x=>matches(x.label,...(x.employees||[]),...x.parts.map
 else if(filter==='Reviewer'){html='<div class="panel pad">'+(data.events.filter(x=>matches(x.alias,x.label,x.note,x.action)).map(x=>'<div class="line"><small>'+e(new Date(x.stamp).toLocaleString())+' · '+e(x.actor||'Legacy')+'</small><h3>'+e(x.action==='approved'?'Confirmed':x.action)+' · '+e(x.label||x.alias)+'</h3><p>'+e(x.note)+'</p><small>'+e([x.before?.reference,x.previous,x.changes?.builder||x.builder,x.changes?.amount].filter(Boolean).join(' · '))+'</small></div>').join('')||'<p class="empty">No reviewer changes yet. Open Automation to inspect processing decisions.</p>')+'</div>'}
 else html=paytable(data.rows.filter(x=>matches(x.label,x.reference,x.reason,x.builder)),'<div class="heading">Current processing decisions</div>');
 $('result').innerHTML=html}
-function mapping(x={}){const box=$('edit');box.innerHTML='<div class="between"><h2>Builder relationship</h2><button class="close" onclick="$(\'edit\').close()">✕</button></div><div class="box">Use a confirmed bank name. This relationship affects earlier and future receipts.</div><form id="map">'+builders()+field('alias','Bank name',x.alias,'text',x.builder?'readonly':'')+'<br>'+field('builder','Builder',x.builder,'text','list="names"')+'<br>'+note+'<div class="error"></div><div class="flex actions"><button class="prime" value="map">Save relationship</button>'+(x.active?'<button class="danger" value="unmap">Deactivate</button>':'')+'</div></form>';box.showModal();$('map').onsubmit=ev=>submit(ev,{previous:x.builder},box)}
+function mapping(x={}){if(data.role!=='admin'){toast('Ask an administrator to update the builder directory.');return}const box=$('edit');box.innerHTML='<div class="between"><h2>Builder relationship</h2><button class="close" onclick="$(\'edit\').close()">✕</button></div><div class="box">Use a confirmed bank name. This relationship affects earlier and future receipts.</div><form id="map">'+builders()+field('alias','Bank name',x.alias,'text',x.builder?'readonly':'')+'<br>'+field('builder','Builder',x.builder,'text','list="names"')+'<br>'+note+'<div class="error"></div><div class="flex actions"><button class="prime" value="map">Save relationship</button>'+(x.active?'<button class="danger" value="unmap">Deactivate</button>':'')+'</div></form>';box.showModal();$('map').onsubmit=ev=>submit(ev,{previous:x.builder},box)}
 function openRow(i){
 active=visible[i];dirty=false;
 let src=active.parts?active:data.inbox.find(y=>y.source===active.source||active.notes&&y.source.split('/')[0]===active.id.split(':')[0]);
@@ -257,6 +257,7 @@ document.addEventListener('click',ev=>{
 const post=path=>api(path,{method:'POST',headers:{'X-Desk':'1'}});
 async function account(action){
  try{
+ if(action==='practice'&&data.practice&&!confirm('Leave practice and clear practice uploads?'))return;
  if(action==='reset'&&!confirm('Clear your practice uploads and decisions?'))return;
  await post(action);
  if(action==='retry'){toast('Sync requested');return}
@@ -268,14 +269,15 @@ function settings(){
  $('settingsBody').innerHTML='<h2>'+e(data.profile)+'</h2><p>'+e(data.role)+' · '+e(data.mode)+'</p>'+
  (data.role==='evaluator'?'<p>Practice data is private to this session and clears on sign-out or restart. No Sheets writes.</p><button onclick="account(\'reset\')">Reset practice</button>':
  '<div class="box"><b>'+e(data.sync)+'</b><p>Last successful export · '+(m.updated?e(new Date(m.updated).toLocaleString()):'Awaiting confirmation')+'</p><p>Receipts at last export · '+e(m.count??'—')+'</p><p>'+(m.managed?'Managed tabs':'One-way export')+'</p>'+(data.role==='admin'?'<button onclick="account(\'retry\')">Sync now</button>':'')+'</div>')+
+ (data.practice||data.role!=='evaluator'?'<button onclick="account(\'practice\')">'+(data.practice?'Return to live register':'Enter private practice')+'</button>':'')+
  '<p>'+issues().length+' document issues · '+rows('review').length+' transactions to review</p><button onclick="account(\'logout\')">Sign out</button>';
  $('settings').showModal()
 }
 function workspaceBar(){
  $('sheets').hidden=!data.sheet;
  if(data.sheet)$('sheets').href=data.sheet;
- $('profile').textContent=data.role==='evaluator'?'Practice · Settings':data.profile;
- $('practice').hidden=data.role!=='evaluator';
+ $('profile').textContent=data.role==='evaluator'?'Practice · Settings':data.profile+' · '+(issues().length+rows('review').length)+' alerts';
+ $('practice').hidden=data.role!=='evaluator';$('tryPractice').hidden=data.role==='evaluator';
  $('nav').insertAdjacentHTML('beforeend','<button onclick="go(2,\'Documents\')">'+icon(9)+'Document exceptions</button><button onclick="settings()">'+icon(5)+'Integrations & settings</button>')
 }
 function recent(){
@@ -302,8 +304,10 @@ async function importFiles(files,ref=''){
  try{
  for(const [i,f] of files.entries()){
  const p=document.createElement('section');p.className='box';log.appendChild(p);
+ let stage='Uploading document',checking=false;
  const started=Date.now();
- const update=()=>{p.innerHTML='<b>'+e(f.name)+'</b><p>Processing '+(i+1)+' of '+files.length+' · '+Math.floor((Date.now()-started)/1000)+' s</p><progress></progress>'};
+ const poll=setInterval(async()=>{if(checking)return;checking=true;try{stage=(await api('progress')).stage}catch{}finally{checking=false}},1600);
+ const update=()=>{p.innerHTML='<b>'+e(f.name)+'</b><p>'+e(stage)+' · '+(i+1)+' of '+files.length+' · '+Math.floor((Date.now()-started)/1000)+' s</p><progress></progress>'};
  update();p.scrollIntoView({block:'nearest'});const tick=setInterval(update,1000);
  try{
  const d=await api('import',{method:'POST',headers:{'X-Desk':'1','X-Filename':encodeURIComponent(f.name)},body:f});
@@ -311,7 +315,7 @@ async function importFiles(files,ref=''){
  if(ref&&['Imported','Already imported'].includes(d.message)){demoRef=ref;sessionStorage.setItem('demoRef',ref)}
  const count=k=>d.rows.filter(x=>x.status===k).length;
  p.innerHTML='<b>'+e(f.name)+' · '+e(d.message)+'</b><p>'+(d.message==='Already imported'?'No new entries. Previous results · ':'')+d.rows.length+' records · '+count('verified')+' verified · '+count('duplicate')+' duplicate · '+count('review')+' review · '+count('pending')+' pending · '+d.issues+' document issues</p><p>'+totals(d.rows)+'</p><small>'+((Date.now()-started)/1000).toFixed(1)+' s · '+(data.role==='evaluator'?'Practice only':d.message==='Already imported'?'Unchanged':'Saved · check Sheets status in Integrations')+'</small><br><button data-source="'+e(d.source)+'">View transactions →</button>';
- }catch(err){p.textContent=f.name+' · '+err.message}finally{clearInterval(tick)}
+ }catch(err){p.textContent=f.name+' · '+err.message}finally{clearInterval(tick);clearInterval(poll)}
  }
  await load();$('files').value='';selection()
  }finally{buttons.forEach(b=>b.disabled=false);busy=false;demoState()}
@@ -324,6 +328,6 @@ $('sample').onclick=()=>{
  importFiles([demoMail('Sample-'+ref,ref)],ref);
 };
 $('repeat').onclick=()=>{if(demoRef)importFiles([demoMail('Repeat-'+demoRef,demoRef)],demoRef)};
-load().then(()=>{if(data&&location.hash.startsWith('#record=')){const id=location.hash.slice(8);const record=[...data.rows,...data.documents].find(x=>x.id===id);if(record){visible=[record];openRow(0)}else toast('Record unavailable in this workspace')}});setInterval(()=>load(true),10000)
+load().then(()=>{if(data&&location.hash.startsWith('#record=')){const id=location.hash.slice(8);const record=[...data.rows,...data.documents].find(x=>x.id===id);if(record){const previous=visible;visible=[record];openRow(0);visible=previous}else toast('Record unavailable in this workspace')}});setInterval(()=>load(true),10000)
 </script></html>
 

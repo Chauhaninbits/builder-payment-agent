@@ -1,0 +1,25 @@
+# Ledger rollout
+
+Keep the old service available until a named administrator can sign in. This release routes the shared demo login to an empty practice register with one fictional builder mapping. Practice data lasts for the session or until restart. Practice files can still be processed by Gemini, so use fictional files only. Named users can enter practice under Settings and return there to leave it.
+
+## Sign-in
+
+1. Use the Supabase project backing the existing database. Configure Render with SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and LEDGER_MEMBERS. The last variable is a JSON object mapping lowercase emails to admin, employee or evaluator roles. Example: `{"finance@example.invalid":"employee"}`. Store actual names in Render only. Keep the existing DEMO_PASSWORD, Supabase DB credentials, Gemini key and Google secret file. DISABLE_DEMO=1 disables shared demo access.
+2. Disable public sign-ups in Supabase Auth. Provision confirmed users through the Supabase admin console with the email addresses on the allowlist. No user management key belongs in the app. Only admins change the builder directory. Employees can approve, correct and reject live payments. Evaluators use session-only data. Update roles through Render and restart to revoke in-memory sessions.
+3. For password recovery use the Supabase recovery email template with the code variable `{{ .Token }}`. Enable email delivery. Test password sign-in and recovery with a designated test user.
+4. For optional Google login configure the Google provider in Supabase and its callback URL in Google Cloud. Add the exact application URL ending in /callback to the Supabase redirect allowlist. PUBLIC_ORIGIN defaults to https://builder-payment-agent.onrender.com. Set GOOGLE_LOGIN=1 only after configuration. Test sign-in and sign-out for allowed and unlisted accounts.
+5. Keep Gunicorn at one worker and one instance. Use a separate database and test workbook for staging. Avoid concurrent writers to the live ledger. The service keeps opaque sessions in memory, including remembered logins, so restarts require reauthentication.
+
+## Google Sheets
+
+The existing one-way mirror remains the default. Compare both old tabs against the database export by receipt ID, currency, amount and reference. Preserve unmatched edits and investigate any differences. Do not rename the active legacy tab. Old tabs are never automatically deleted or adopted.
+
+1. In a test workbook shared with the service account as editor, open Extensions → Apps Script. Add the contents of sheets/Code.gs and sheets/Review.html (HTML file named Review). Enable the manifest in project settings and use sheets/appsscript.json. Save and reload the workbook. Only trusted reviewers should be editors of a workbook with a bound script. Spreadsheet access is independent of the app allowlist.
+2. Choose Ledger → Show reviewer client ID. Authorize the script. Set SHEETS_CLIENT_ID on Render to the displayed audience, not an ID token. Reviewers must use a verified Google identity on the admin or employee allowlist. The submit endpoint verifies the Google token, workbook, record ID, row version and register revision. Direct cell edits never approve payments.
+3. Ensure Payment Register, Action Required, Document Exceptions, Duplicate Log and Audit History names are unused. With the correct LEDGER_SPREADSHEET_ID and credentials configured, enable MANAGED_SHEETS=1. The first sync creates five protected tabs together. A tab identity mismatch stops publishing. Do not remove or recreate a managed tab manually. A failed database save after a successful Sheets write requires comparing tab IDs before recovery.
+4. Select a row and choose Ledger → Review selected receipt. For a receipt, enter the exact builder name, correct fields and a reason. Choose Approve or correct, then Submit decision. The sidebar is bound to the original selection. Close and reopen it to change rows. Conflicting changes require a fresh selection. The dashboard refreshes every ten seconds outside dialogs. The exporter wakes on changes and retries every minute. The export timestamp describes the last write, not an independent comparison of every cell.
+5. Verify one approved row disappears from Action Required, appears once in Payment Register and has an audit entry. Check a rejected payment remains excluded and document resolution does not release held payments. Verify totals separately per currency. Repeat after restart. Review the earlier Dubai discrepancy alongside the source statement. Archive only reconciled legacy tabs after a successful cutover.
+
+## Checks and recovery
+
+Run `python -m unittest test_workspace` with the app dependencies installed. Tests use fictional email data, temporary SQLite, simulated provider responses and a simulated Sheets API. Confirm live Google sign-in, spreadsheet protections, real email delivery, browser layout and Supabase persistence separately. Disable MANAGED_SHEETS and redeploy to resume the earlier mirror. Preserve the new tabs for reconciliation. Roll back the Render deployment if sign-in or cloud restore fails.

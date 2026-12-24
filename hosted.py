@@ -26,8 +26,14 @@ def create():
                 result=fn(*args)
                 self.persist()
                 return result
-        def ingest(self,name,data,key=None):
-            return self.change(super().ingest,name,data,key,None,False)
+        def ingest(self,name,data,key=None,progress=lambda stage:None,actor=None):
+            def process():
+                result=super(HostedDesk,self).ingest(name,data,key,None,False,progress,actor)
+                progress('Matching builders and reconciling payments')
+                self.snapshot()
+                progress('Saving to Supabase')
+                return result
+            return self.change(process)
         def decide(self,body):
             return self.change(super().decide,body)
         def collect(self):

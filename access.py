@@ -119,6 +119,9 @@ def protect(app,password,live):
                     if email not in members() or len(pwd)<12:raise ValueError()
                     result=provider('verify',dict(type='recovery',email=email,token=body['otp']))
                     provider('user',dict(password=pwd),result['access_token'])
+                    with lock:
+                        for k in list(sessions):
+                            if sessions[k].get('user')==email:sessions.pop(k)
                 else:
                     result=provider('token?grant_type=password',dict(email=email,password=pwd))
                 user=result['user']
@@ -131,8 +134,16 @@ def protect(app,password,live):
         role=session.get('role')
         if not role or (session['user']!='demo' and members().get(session['user'])!=role):
             return redirect('/login') if path=='/' else fail('Sign in again','401 Unauthorized')
+        if path=='/api/progress' and method=='GET':
+            return send({'stage':session.get('stage','Receiving document')})
+        if path=='/api/practice' and method=='POST' and role!='evaluator':
+            return issue(dict(user=session['user'],role=role,practice=not session.get('practice')),28800,False)
+        env['ledger.practice']=bool(session.get('practice'))
+        if session.get('practice'):role='evaluator'
+        if path in ('/api/import','/api/decision') and env.get('HTTP_X_WORKSPACE')!=role:
+            return fail('Workspace changed. Refresh before continuing.','409 Conflict')
         if path=='/api/reset' and role=='evaluator' and method=='POST':
-            return issue(dict(user=session['user'],role=role),28800,False)
+            return issue(dict(user=session['user'],role=session['role'],practice=session.get('practice')),28800,False)
         if method=='POST' and path=='/api/retry' and role=='admin':
             live.retry.set()
             return send({'message':'Sync requested'})
@@ -143,6 +154,9 @@ def protect(app,password,live):
         if role=='evaluator' and path.startswith('/api/'):
             from sandbox import workspace
             with lock:env['ledger.desk']=workspace(session,live)
+        if path=='/api/import':
+            session['stage']='Receiving document'
+            env['ledger.progress']=lambda text:session.update(stage=text)
         env['ledger.user']=session['user']
         env['ledger.role']=role
         return app(env,lambda code,more:start(code,more+headers))

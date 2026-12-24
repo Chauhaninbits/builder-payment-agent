@@ -18,7 +18,7 @@ class Workspace(unittest.TestCase):
         self.email=Path('desk.html').read_text().split('function demoMail')[1].split('const content=`')[1].split('`;')[0].replace('${ref}','DEMO2612247319')
     def call(self,path,body=None,**kw):
         content=body if isinstance(body,bytes) else json.dumps(body).encode()
-        env=dict(PATH_INFO=path,HTTP_COOKIE=self.cookie,REQUEST_METHOD='GET' if body is None else 'POST',CONTENT_LENGTH=str(len(content)),HTTP_X_DESK='1',HTTP_X_FILENAME='sample.eml')
+        env=dict(HTTP_X_WORKSPACE='evaluator',PATH_INFO=path,HTTP_COOKIE=self.cookie,REQUEST_METHOD='GET' if body is None else 'POST',CONTENT_LENGTH=str(len(content)),HTTP_X_DESK='1',HTTP_X_FILENAME='sample.eml')
         env['wsgi.input']=io.BytesIO(content)
         env.update(kw)
         def start(code,headers):
@@ -85,3 +85,39 @@ class Workspace(unittest.TestCase):
         self.assertEqual(client.post.call_count,1)
         with self.assertRaises(ValueError):register.publish(self.d,'test',client)
         self.assertEqual(client.post.call_count,1)
+    def test_cross_workspace(self):
+        self.login()
+        self.call('/api/import',self.email.encode(),HTTP_X_WORKSPACE='admin')
+        self.assertEqual(self.code,409)
+        self.assertFalse(self.call('/api/state')['rows'])
+        self.call('/api/decision',dict(action='map',builder='Fake'))
+        self.assertEqual(self.code,403)
+    @patch.dict(os.environ,MANAGED_SHEETS='1',LEDGER_SPREADSHEET_ID='test')
+    def test_correction_and_rejection(self):
+        self.d.ingest('test.eml',self.email.encode(),actor='employee')
+        s=self.d.snapshot()
+        x=s['rows'][0]
+        self.assertEqual(x['employees'],['employee'])
+        req={k:x[k] for k in ['id','version','reference','date','currency','builder']}
+        req.update(amount='3000',revision=s['revision'],action='approved',note='Corrected',spreadsheet='test')
+        register.review(self.d,req,'admin')
+        s=self.d.snapshot()
+        self.assertEqual(register.views(s)['Payment Register'][1][2],3000)
+        req.update(action='rejected',revision=s['revision'],note='Not a builder payment')
+        register.review(self.d,req,'admin')
+        self.assertEqual(len(register.views(self.d.snapshot())['Payment Register']),1)
+    def test_unauthenticated_sheet(self):
+        self.call('/api/sheet-review',dict(action='approved'))
+        self.assertEqual(self.code,403)
+    def test_mirror_retry(self):
+        from unittest.mock import MagicMock
+        client=MagicMock()
+        client.credentials.service_account_email='writer@example.invalid'
+        client.get.return_value.json.return_value={'sheets':[]}
+        client.post.return_value.raise_for_status.side_effect=RuntimeError('offline')
+        with self.assertRaises(RuntimeError):register.publish(self.d,'test',client)
+        client.post.return_value.raise_for_status.side_effect=None
+        state=register.publish(self.d,'test',client)
+        client.get.return_value.json.return_value={'sheets':[dict(properties=dict(title=k,sheetId=v,gridProperties=dict(rowCount=100,columnCount=20))) for k,v in state['ids'].items()]}
+        register.publish(self.d,'test',client)
+        self.assertEqual(client.post.call_count,2)
