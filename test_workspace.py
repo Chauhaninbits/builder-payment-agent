@@ -35,8 +35,8 @@ class Workspace(unittest.TestCase):
         self.call('/login',dict(email='demo',password='bad'));self.assertEqual(self.code,401)
         self.login()
         self.assertEqual(self.call('/api/state')['role'],'evaluator')
-        self.call('/logout',{},HTTP_SEC_FETCH_SITE='cross-site');self.assertEqual(self.code,403)
-        self.call('/logout',{})
+        self.call('/api/logout',{},HTTP_SEC_FETCH_SITE='cross-site');self.assertEqual(self.code,403)
+        self.call('/api/logout',{})
         self.call('/api/state');self.assertEqual(self.code,401)
     def test_sample(self):
         self.login()

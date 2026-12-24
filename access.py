@@ -86,7 +86,7 @@ def protect(app,password,live):
             except Exception:return fail('Refresh the register before retrying.','503 Service Unavailable')
         if method=='POST' and (env.get('HTTP_X_DESK')!='1' or env.get('HTTP_SEC_FETCH_SITE','same-origin')!='same-origin'):
             return fail('Use the application')
-        if path=='/logout' and method=='POST':return issue({},0,url='/login')
+        if path in ('/logout','/api/logout') and method=='POST':return issue({},0,url='/login')
         if path=='/login' and method=='GET':
             page=Path(__file__).with_name('login.html').read_text()
             return send(page.replace('AUTH_ENABLED',json.dumps(auth)).replace('GOOGLE_ENABLED',json.dumps(google)).encode(),mime='text/html; charset=utf-8')
