@@ -7,7 +7,7 @@ def views(s):
     from sheets_sync import matrix
     root=os.getenv('PUBLIC_ORIGIN','https://builder-payment-agent.onrender.com').rstrip('/')
     receipt=[['Date','Builder','Amount','Currency','Bank reference','Bank','Received by','Evidence','ID','Revision','Version']]
-    queue=[['Source','Payer','Amount','Currency','Reference','Reason','Builder','Date','Evidence','ID','Revision','Version']]
+    queue=[['Case code','Source','Payer','Amount','Currency','Reference','Reason','Builder','Date','Evidence','ID','Revision','Version']]
     duplicates=[['Source','Reference','Amount','Currency','Original ID','Evidence']]
     exceptions=[['Source','Page','Issue','Details','Status','Evidence','ID','Revision','Version']]
     audit=[['Time','Reviewer','Decision','Source','Reason','Before','Changes','Record']]
@@ -18,7 +18,7 @@ def views(s):
     for x in s['rows']:
         id=x['id']
         if x['status'] in ('review','pending'):
-            queue.append([x['label'],x.get('payer'),x['amount'],'' if x.get('assumed_currency') else x['currency'],
+            queue.append([case_code(s,x),x['label'],x.get('payer'),x['amount'],'' if x.get('assumed_currency') else x['currency'],
                           x['reference'],x['reason'],x['builder'],x['date'],evidence(id),id,s['revision'],x['version']])
         if x['status']=='duplicate':
             duplicates.append([x['label'],x['reference'],x['amount'],x['currency'],x.get('linked'),evidence(id)])
@@ -60,6 +60,12 @@ def publish(d,sid,client):
         res=client.get(url,params={'fields':'sheets(properties(sheetId,title,gridProperties))'},timeout=30)
         res.raise_for_status()
         props={i['properties']['title']:i['properties'] for i in res.json()['sheets']}
+        shared=getattr(d,'shared',False)
+        if shared and state:
+            if props.get(FORM,{}).get('sheetId')!=state['ids'].get(FORM):raise ValueError('Input tab mismatch')
+            submissions(d,client,url)
+            tabs=views(d.snapshot())
+        if shared:tabs[FORM]=[HEADERS]
         requests=[]
         ids={}
         used={v['sheetId'] for v in props.values()}
@@ -75,9 +81,14 @@ def publish(d,sid,client):
                     import secrets
                     num=secrets.randbelow(2147483646)+1
                 used.add(num)
-                p=dict(title=title,sheetId=num,gridProperties=dict(rowCount=max(len(values),100),columnCount=20,frozenRowCount=1))
+                p=dict(title=title,sheetId=num,gridProperties=dict(rowCount=max(len(values),1000 if title==FORM else 100),columnCount=20,frozenRowCount=1))
                 requests.append({'addSheet':{'properties':p}})
-                requests.append({'addProtectedRange':{'protectedRange':dict(range=dict(sheetId=num),description='Ledger managed',warningOnly=False,editors={'users':[client.credentials.service_account_email]})}})
+                protection=dict(range=dict(sheetId=num),description='Ledger managed',warningOnly=False,editors={'users':[client.credentials.service_account_email]})
+                if title==FORM:
+                    protection['unprotectedRanges']=[dict(sheetId=num,startRowIndex=1,endRowIndex=1000,startColumnIndex=0,endColumnIndex=8)]
+                    requests.append({'setDataValidation':dict(range=dict(sheetId=num,startRowIndex=1,startColumnIndex=7,endColumnIndex=8),rule=dict(condition=dict(type='ONE_OF_LIST',values=[dict(userEnteredValue=v) for v in ('APPROVE','REJECT')]),strict=True,showCustomUi=True))})
+                    requests.append({'repeatCell':dict(range=dict(sheetId=num,startRowIndex=1,endColumnIndex=7),cell={'userEnteredFormat':{'numberFormat':dict(type='TEXT',pattern='@')}},fields='userEnteredFormat.numberFormat')})
+                requests.append({'addProtectedRange':{'protectedRange':protection}})
             ids[title]=p['sheetId']
             requests.extend(request_rows(p,values,state.get('counts',{}).get(title,0))['requests'])
             if not state:
@@ -89,7 +100,47 @@ def publish(d,sid,client):
         if state.get('hash')!=fingerprint:
             res=client.post(url+':batchUpdate',json={'requests':requests},timeout=45)
             res.raise_for_status()
+            print('Sheets published', {k:len(v)-1 for k,v in tabs.items()},flush=True)
             state=dict(ids=ids,hash=fingerprint,counts={k:len(v) for k,v in tabs.items()},updated=now())
             write_record(db,key,state)
             db.commit()
         return state
+
+FORM='Submit Decisions'
+HEADERS=['Case code','Reason','Builder','Amount','Currency','Reference','Date (YYYY-MM-DD)','Decision','Result']
+
+def case_code(s,x):
+    event=next((e for e in s['events'] if e.get('id')==x['id']),None)
+    return 'C-'+digest([x['id'],x['version'],x['status'],event])[:12].upper()
+
+def accept_row(d,values):
+    code,note,builder,amount,currency,reference,date,decision=[str(v).strip() for v in values[:8]]
+    if not note:return 'Reason required. Submit on a new row.'
+    if decision not in ('APPROVE','REJECT'):return 'Use APPROVE or REJECT.'
+    s=d.snapshot()
+    if any(e.get('sheet_case')==code for e in s['events']):return 'Already recorded'
+    match=[x for x in s['rows'] if x['status'] in ('review','pending') and case_code(s,x)==code]
+    if len(match)!=1:return 'Case changed or missing. Copy the current code.'
+    x=match[0]
+    body=dict(action='approved' if decision=='APPROVE' else 'rejected',id=x['id'],version=x['version'],
+              revision=s['revision'],note=note,builder=builder or x['builder'],reference=reference or x['reference'],
+              date=date or x['date'],amount=amount or x['amount'],currency=currency or ('' if x.get('assumed_currency') else x['currency']),
+              actor='Google Sheets',sheet_case=code)
+    if decision=='APPROVE' and body['builder'] not in s['builders']:return 'Use an exact builder name from the directory.'
+    try:d.decide(body)
+    except ValueError as exc:return str(exc)
+    return 'Approved' if decision=='APPROVE' else 'Rejected'
+
+def submissions(d,client,url):
+    from urllib.parse import quote
+    resp=client.get(url+'/values/'+quote("'Submit Decisions'!A2:I1000",safe=''),params={'valueRenderOption':'FORMULA'},timeout=15)
+    resp.raise_for_status()
+    updates=[]
+    for row,values in enumerate(resp.json().get('values',[]),2):
+        if len(values)<8 or not values[7] or len(values)>8 and values[8]:continue
+        result='Use plain text only' if any(str(v).startswith('=') for v in values) else accept_row(d,values)
+        updates.append(dict(range=f"'Submit Decisions'!I{row}",values=[[result]]))
+        if len(updates)>=10:break
+    if updates:
+        res=client.post(url+'/values:batchUpdate',json=dict(valueInputOption='RAW',data=updates),timeout=15)
+        res.raise_for_status()

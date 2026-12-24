@@ -80,6 +80,33 @@ def load(db,d):
         restore(d,tables,c.execute('select path,content,checksum from ledger.evidence'))
     return version
 
+def save_showcase(db,d,version,seed=False):
+    if not db.execute('update showcase.generation set version=version+1 where id=1 and version=%s returning version',(version,)).fetchone():
+        raise RuntimeError('Cloud register changed. Restart to refresh.')
+    if seed and any(db.execute('select 1 from showcase.'+k+' limit 1').fetchone() for k in TABLES):
+        raise RuntimeError('Destination contains records. Stopped without replacing them.')
+    known={r[0] for r in db.execute('select path from showcase.evidence union select path from ledger.evidence')}
+    for row in file_rows(d,known):db.execute('insert into showcase.evidence values(%s,%s,%s)',row)
+    with db.cursor() as c:
+        for k,rows in records(d).items():
+            if not rows:continue
+            if k=='sources':rows=[(*r,i) for i,r in enumerate(rows)]
+            conflict={'settings':'(id) do update set data=excluded.data',
+                'sources':'(id) do update set report=excluded.report,verification=excluded.verification,position=excluded.position',
+                'events':'do nothing','deliveries':'do nothing'}[k]
+            c.executemany('insert into showcase.'+k+' values ('+','.join(['%s']*len(rows[0]))+') on conflict '+conflict,rows)
+    return version+1
+
+def load_showcase(db,d):
+    version=db.execute('select version from showcase.generation where id=1 for share').fetchone()[0]
+    if not version:raise RuntimeError('Seed the demo before starting.')
+    tables={k:db.execute('select * from showcase.'+k).fetchall() for k in TABLES if k!='sources'}
+    tables['sources']=db.execute('select id,label,report,verification,added from showcase.sources order by position').fetchall()
+    with db.cursor(name='payment_files') as c:
+        c.itersize=1
+        restore(d,tables,c.execute('select path,content,checksum from showcase.evidence union all select path,content,checksum from ledger.evidence'))
+    return version
+
 def migrate(local=False):
     d=Desk('data/gemini')
     before=d.snapshot()
@@ -107,3 +134,4 @@ def migrate(local=False):
 if __name__=='__main__':
     import sys
     migrate('--check' in sys.argv)
+

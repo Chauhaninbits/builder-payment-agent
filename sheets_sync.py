@@ -82,7 +82,9 @@ def start_mirror(desk):
                             if previous!=stored(db,key):desk.persist()
                 held=sum(x['status']=='verified' and x.get('assumed_currency',False) and not x.get('sample_inr') for x in desk.snapshot()['rows'])
                 desk.sync='Sheets connected'+(f' · {held} currencies held' if held else '')
-            except Exception as exc:desk.sync='Sheets paused · '+type(exc).__name__
+            except Exception as exc:
+                desk.sync='Sheets paused · '+type(exc).__name__
+                print('Sheet sync failed',type(exc).__name__,getattr(getattr(exc,'response',None),'status_code',None),flush=True)
             desk.retry.wait(60)
             desk.retry.clear()
     threading.Thread(target=worker,daemon=True).start()

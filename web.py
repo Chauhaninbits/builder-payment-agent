@@ -29,7 +29,7 @@ def application(env,start):
         try:
             if path=='/api/state':
                 desk.collect()
-                return send('200 OK',dict(desk.snapshot(),practice=env.get('ledger.practice',False),profile=env.get('ledger.user','Local'),role=role,sheet=link,meta=meta,sync=getattr(desk,'sync','Sheets offline')))
+                return send('200 OK',dict(desk.snapshot(),shared=getattr(desk,'shared',False),practice=env.get('ledger.practice',False),profile=env.get('ledger.user','Local'),role=role,sheet=link,meta=meta,sync=getattr(desk,'sync','Sheets offline')))
             if path=='/api/receipts.csv':return binary(csv_export(desk.snapshot()['rows']),'text/csv; charset=utf-8')
             if path.startswith('/api/source/'):
                 desk.snapshot()
@@ -63,6 +63,7 @@ def application(env,start):
                 return send('200 OK',dict(message=message,source=source,rows=rows,issues=sum(x['id'].startswith(source+':') for x in snap['documents'])))
             if path=='/api/decision':
                 body=json.loads(raw)
+                body.pop('sheet_case',None)
                 if role!='admin' and body.get('action') in ('map','unmap'):
                     return send('403 Forbidden',dict(error='Only admins can change the directory.'))
                 desk.decide(dict(body,actor=env.get('ledger.user','Local')))

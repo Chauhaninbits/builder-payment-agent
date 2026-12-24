@@ -1,0 +1,12 @@
+create schema showcase;
+revoke all on schema showcase from public, anon, authenticated;
+create table showcase.generation (like ledger.generation including all); alter table showcase.generation enable row level security; revoke all on showcase.generation from public,anon,authenticated;
+create table showcase.sources (like ledger.sources including all); alter table showcase.sources enable row level security; revoke all on showcase.sources from public,anon,authenticated;
+create table showcase.events (like ledger.events including all); alter table showcase.events enable row level security; revoke all on showcase.events from public,anon,authenticated;
+create table showcase.deliveries (like ledger.deliveries including all); alter table showcase.deliveries enable row level security; revoke all on showcase.deliveries from public,anon,authenticated;
+create table showcase.evidence (like ledger.evidence including all); alter table showcase.evidence enable row level security; revoke all on showcase.evidence from public,anon,authenticated;
+create table showcase.settings (like ledger.settings including all); alter table showcase.settings enable row level security; revoke all on showcase.settings from public,anon,authenticated;
+insert into showcase.generation values(1,1);
+insert into showcase.sources select * from ledger.sources where position between 0 and 19 and label = 'TEST_'||lpad((position+1)::text,2,'0')||'/original.eml';
+insert into showcase.settings select * from ledger.settings where id in ('master','sample_currency_versions') or id like 'agent:%';
+do $$ begin if (select count(*) from showcase.sources)<>20 then raise exception 'seed mismatch'; end if; end $$;

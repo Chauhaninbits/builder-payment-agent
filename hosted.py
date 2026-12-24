@@ -2,7 +2,7 @@ from access import protect
 """Private evaluator entrypoint for one Render instance."""
 import base64, os, secrets, tempfile, threading, time
 from collections import deque
-from cloud import Desk,connect,load,save
+from cloud import Desk,connect,load_showcase as load,save_showcase as save
 
 def create():
     import web
@@ -40,7 +40,11 @@ def create():
             if self.failed:raise RuntimeError('Cloud save unconfirmed. Restart required.')
     d=HostedDesk(tempfile.mkdtemp())
     with connect(password) as db:d.version=load(db,d)
-    d.info='Collections · Supabase'
+    d.shared=True
+    os.environ['MANAGED_SHEETS']='1'
+    d.info='Shared assignment · Supabase'
+    rows=d.snapshot()['rows']
+    print('Showcase ready',len(rows),'rows',sum(x['status']=='verified' for x in rows),'verified',len(d.snapshot()['builders']),'builders',flush=True)
     web.desk=d
     d.cloud_gate=gate
     start_mirror(d)

@@ -158,9 +158,11 @@ def protect(app,password,live):
         role=session.get('role')
         if not role or (session['user']!='demo' and members().get(session['user'])!=role):
             return redirect('/login') if path=='/' else fail('Sign in again','401 Unauthorized')
+        if getattr(live,'shared',False) and role=='evaluator':
+            role='presenter'
         if path=='/api/progress' and method=='GET':
             return send({'stage':session.get('stage','Receiving document')})
-        if path=='/api/practice' and method=='POST' and role!='evaluator':
+        if path=='/api/practice' and method=='POST' and role=='admin' and not getattr(live,'shared',False):
             return issue(dict(user=session['user'],role=role,practice=not session.get('practice')),28800,False)
         env['ledger.practice']=bool(session.get('practice'))
         if session.get('practice'):role='evaluator'

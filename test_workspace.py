@@ -148,3 +148,21 @@ class Workspace(unittest.TestCase):
         self.assertEqual(self.call('/api/state')['rows'],[])
         self.call('/api/retry',{})
         self.assertEqual(self.code,404)
+    def test_shared_demo(self):
+        self.d.shared=True
+        self.d.ingest('unknown.eml',self.email.replace('BLUEQUARRY INFRATECH LLP','UNKNOWN EXAMPLE').encode())
+        with patch.object(web,'desk',self.d),patch.dict(os.environ,LEDGER_SPREADSHEET_ID='fictional'):
+            self.call('/')
+            s=self.call('/api/state')
+            self.assertEqual(s['role'],'presenter')
+            self.assertIn('fictional',s['sheet'])
+            code=register.views(s)['Action Required'][1][0]
+            args=[code,'Checked','Halcyra','','','','','APPROVE']
+            self.assertEqual(register.accept_row(self.d,args),'Approved')
+            self.assertEqual(register.accept_row(self.d,args),'Already recorded')
+            self.assertEqual(self.call('/api/state')['rows'][0]['status'],'verified')
+            self.cookie=''
+            self.call('/')
+            self.assertEqual(len(self.call('/api/state')['rows']),1)
+            self.call('/api/reset',{})
+            self.assertEqual(self.code,404)

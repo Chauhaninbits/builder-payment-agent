@@ -293,6 +293,7 @@ class Desk:
             note=body.get('note','').strip()
             if not note or len(note)>1000:raise ValueError('Enter a short reason for the audit history.')
             e=dict(action=action,note=note,actor=body.get('actor','Local'))
+            if body.get('sheet_case'):e['sheet_case']=body['sheet_case']
             if action in ('map','unmap'):
                 alias=body.get('alias','').strip()
                 builder=body.get('builder','').strip()
