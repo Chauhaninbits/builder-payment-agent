@@ -6,7 +6,7 @@ from desk import digest,now,stored,write_record
 def views(s):
     from sheets_sync import matrix
     root=os.getenv('PUBLIC_ORIGIN','https://builder-payment-agent.onrender.com').rstrip('/')
-    receipt=[['Date','Builder','Amount','Currency','Bank reference','Bank','Received by','Evidence','ID','Revision','Version','Currency basis']] 
+    receipt=[['Date','Builder','Amount','Currency','Bank reference','Bank','Received by','Evidence','ID','Revision','Version','Currency basis','Input group','Source email']]
     queue=[['Case code','Source','Payer','Amount','Currency','Reference','Reason','Builder','Date','Evidence','ID','Revision','Version']]
     duplicates=[['Source','Reference','Amount','Currency','Original ID','Evidence']]
     exceptions=[['Source','Page','Issue','Details','Status','Evidence','ID','Revision','Version']]
@@ -14,7 +14,7 @@ def views(s):
     versions={x['id']:x['version'] for x in s['rows']}
     def evidence(id):return root+'/#record='+id
     for b,a,c,d,r,account,bank,label,page,row,reason,id,basis,by in list(matrix(s['rows']))[1:]:
-        receipt.append([d,b,a,c,r,bank,by,evidence(id),id,s['revision'],versions[id],basis])
+        receipt.append([d,b,a,c,r,bank,by,evidence(id),id,s['revision'],versions[id],basis,'Assignment' if re.fullmatch(r'TEST_(?:0[1-9]|1[0-9]|20)/original[.]eml',label) else 'Demo upload',label])
     for x in s['rows']:
         id=x['id']
         if x['status'] in ('review','pending'):
@@ -144,6 +144,12 @@ def publish(d,sid,client):
             p=props[title]
             if title==QUEUE and len(rows)>p['gridProperties']['rowCount']:raise ValueError('Extend review grid')
             ops=request_rows(p,rows,state.get('counts',{}).get(title,0))['requests']
+            if title==SUMMARY:
+                receipts=tabs['Payment Register'][1:]
+                assignment=sum(r[12]=='Assignment' for r in receipts)
+                split=[['Verified by input group','Receipts'],['Assignment',assignment],['Demo upload',len(receipts)-assignment]]
+                req.append({'updateCells':dict(start=dict(sheetId=p['sheetId'],rowIndex=12,columnIndex=4),
+                    rows=[dict(values=[dict(userEnteredValue={'numberValue':v} if isinstance(v,int) else {'stringValue':v}) for v in row]) for row in split],fields='userEnteredValue')})
             if 'Evidence' in rows[0]:
                 col=rows[0].index('Evidence')
                 write=ops[-1]['updateCells']
