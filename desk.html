@@ -22,7 +22,7 @@ main{margin-left:215px;padding:30px clamp(20px,3vw,54px) 60px;max-width:1850px}h
 </style>
 <aside><div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 5h18M3 12h10M3 19h5M13 18l3 3 6-9"/></svg>Ledger</div><nav id="nav"></nav><div class="foot"><p id="mode"></p><p style="margin-top:8px">Local workspace</p></div></aside>
 <main><header class="between"><div><h1 id="heading">Overview</h1><p class="muted" id="caption">Loading payments…</p></div><div class="flex"><a id="export" href="/api/receipts.csv" download="receipts.csv">Export receipts</a><button class="prime" onclick="$('upload').showModal()">＋ Import files</button></div></header><div id="page"></div></main>
-<dialog id="upload"><div class="between"><h2>Import documents</h2><button onclick="$('upload').close()">Close</button></div><p class="box">Import emails, PDFs, JPEGs or PNGs up to 16 MiB each. Files that require extraction are sent to Gemini when connected. Exact repeats are skipped.</p><input type="file" id="files" multiple accept=".eml,.pdf,.jpg,.jpeg,.png"><button id="start" class="prime">Process files</button><pre id="progress"></pre></dialog>
+<dialog id="upload"><div class="between"><h2>Import documents</h2><button onclick="$('upload').close()">Close</button></div><p class="box">Import emails, PDFs, JPEGs or PNGs up to 16 MiB each. Files that require extraction are sent to Gemini when connected. Exact repeats are skipped.</p><input type="file" id="files" multiple accept=".eml,.pdf,.jpg,.jpeg,.png"><button id="start" class="prime">Process files</button><section class="box"><b>Try a fictional payment</b><p>Import a ₹12,500 bank email, then try the same reference in a second email. This adds a sample to the shared demo register.</p><div class="flex"><button id="sample">Import sample</button><button id="repeat" disabled>Test duplicate</button></div><p class="muted" id="sampleRef"></p></section><div id="progress" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></dialog>
 <dialog id="edit"></dialog>
 <dialog id="proof"><div class="between"><div><h2 id="fileTitle">Source evidence</h2><small id="fileSub"></small></div><div class="flex"><button class="smallbtn" id="full" title="Toggle full screen">Expand</button><button class="close" aria-label="Close viewer" onclick="$('proof').close()">✕</button></div></div><div class="work" id="work"><section class="source"><div class="controls" id="controls"></div><div id="findbar"><input type="search" id="find" aria-label="Find in source" placeholder="Find a payer, builder or reference…" autocomplete="off"><small id="hits" role="status"></small><button id="prevMatch" aria-label="Previous match">↑</button><button id="nextMatch" aria-label="Next match">↓</button></div><div id="found"></div><div id="canvas"></div></section><div id="grip" title="Drag to resize"></div><section id="inspector"></section></div></dialog><div id="toast" role="status"></div>
 <script>
@@ -209,6 +209,54 @@ window.addEventListener('resize',()=>{if($('proof').open)scale(zoom)});
 document.onkeydown=ev=>{if($('proof').open&&!$('edit').open&&(ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='f'){ev.preventDefault();$('find').focus();$('find').select();return}if(!$('proof').open||$('edit').open||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName))return;if(ev.key==='ArrowRight')navigate(pos+1);if(ev.key==='ArrowLeft')navigate(pos-1);if(ev.key==='+')scale(zoom+.2);if(ev.key==='-')scale(zoom-.2)};
 async function submit(ev,extra,box){ev.preventDefault();const form=ev.target,action=ev.submitter?.value;if(!action)return;const payload={...Object.fromEntries(new FormData(form)),...extra,action,revision:data.revision};
 try{await api('decision',{method:'POST',headers:{'X-Desk':'1'},body:JSON.stringify(payload)});box.close();$('proof').close();await load();toast('Saved to activity log')}catch(err){form.querySelector('.error').textContent=err.message}}
-$('start').onclick=async()=>{const files=[...$('files').files];if(!files.length)return;$('start').disabled=true;$('progress').textContent='';for(const f of files){$('progress').textContent+=f.name+' · ';try{let d=await api('import',{method:'POST',headers:{'X-Desk':'1','X-Filename':encodeURIComponent(f.name)},body:f});$('progress').textContent+=d.message+'\n'}catch(err){$('progress').textContent+=err.message+'\n'}}$('start').disabled=false;await load()};
+let demoRef=sessionStorage.getItem('demoRef')||'';
+function demoState(){
+ $('repeat').disabled=!demoRef;
+ $('sampleRef').textContent=demoRef?'Reference · '+demoRef:'';
+ $('sample').textContent=demoRef?'New sample':'Import sample';
+}
+demoState();
+function demoMail(name,ref){
+ const content=`From: Demo Bank <payments@example.invalid>
+To: Demo Operations <ops@example.invalid>
+Subject: ${name}
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<p>Fictional demo account</p>
+<table><tr><th>Date</th><th>Description</th><th>Chq / Ref No</th><th>Amount</th><th>Dr / Cr</th><th>Currency</th></tr>
+<tr><td>24/12/2026</td><td>NEFT INWARD ${ref} BLUEQUARRY INFRATECH LLP</td><td>${ref}</td><td>12500.00</td><td>CR</td><td>INR</td></tr></table>
+`;
+ return new File([content],name+'.eml',{type:'message/rfc822'});
+}
+async function importFiles(files,ref=''){
+ if(!files.length){$('progress').textContent='Choose a file first.';return}
+ const buttons=['start','sample','repeat'].map(id=>$(id));
+ buttons.forEach(el=>el.disabled=true);
+ $('progress').textContent='';
+ try{
+ for(const f of files){
+  $('progress').textContent+=f.name+' · ';
+  try{
+   const d=await api('import',{method:'POST',headers:{'X-Desk':'1','X-Filename':encodeURIComponent(f.name)},body:f});
+   $('progress').textContent+=d.message+'\n';
+   if(ref&&['Imported','Already imported'].includes(d.message)){
+    demoRef=ref;sessionStorage.setItem('demoRef',ref);
+   }
+  }catch(err){$('progress').textContent+=err.message+'\n'}
+ }
+ await load();
+ if(ref&&data){
+  const hits=data.rows.filter(r=>r.reference===ref);
+  if(hits.length)$('progress').textContent+=hits.map(r=>(r.builder||'Unknown')+' · '+status[r.status]).join('\n');
+ }
+ } finally {buttons.forEach(el=>el.disabled=false);demoState()}
+}
+$('start').onclick=()=>importFiles([...$('files').files]);
+$('sample').onclick=()=>{
+ const ref='DEMO'+Date.now();
+ importFiles([demoMail('Sample-'+ref,ref)],ref);
+};
+$('repeat').onclick=()=>{if(demoRef)importFiles([demoMail('Repeat-'+demoRef,demoRef)],demoRef)};
 load();setInterval(()=>load(true),20000)
 </script></html>
