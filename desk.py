@@ -233,6 +233,8 @@ class Desk:
                 elif x['status'] in ('verified','pending','review'):x.update(status='review',reason='Source or classification changed since review')
             if x['reason']=='Reviewer correction':x['assumed_currency']=False
             currency_evidence.allow_sample(x,sample_approval)
+            if x['status']=='verified' and x['assumed_currency'] and not x.get('sample_inr'):
+                x.update(status='review',original='review',reason='Currency confirmation required')
             x['employees']=origins.get(x['source'].split('/')[0],[])[:]
         if self.team_mode:
             # A forwarded receipt may be seen in several inboxes. Conflicting explicit

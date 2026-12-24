@@ -59,6 +59,8 @@ def protect(app,password,live):
             return [obj if isinstance(obj,bytes) else json.dumps(obj).encode()]
         def fail(msg,status='403 Forbidden'):return send({'error':msg},status)
         def redirect(url):return send({},'303 See Other',[('Location',url)])
+        if path=='/evaluation' and method=='GET':
+            return send(Path(__file__).with_name('evaluation.html').read_bytes(),mime='text/html; charset=utf-8')
         if path=='/healthz':return send(b'OK',mime='text/plain')
         cookie=SimpleCookie()
         try:cookie.load(env.get('HTTP_COOKIE',''))
